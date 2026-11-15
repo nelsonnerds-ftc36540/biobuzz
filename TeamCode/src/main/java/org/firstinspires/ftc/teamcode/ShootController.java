@@ -25,7 +25,7 @@ public class ShootController {
 
     private final ElapsedTime stateTimer = new ElapsedTime();
 
-    private static final double PIVOT_SETTLE_TIME = 0.3;
+    private static final double pivotSettleTime = 0.3;
     public ShootController(Telemetry telemetry, Driver driver, Outtake outtake, LimelightController limelight) {
         this.driver = driver;
         this.outtake = outtake;
@@ -50,12 +50,14 @@ public class ShootController {
             case INACTIVE:
                 break;
             case SEARCHING:
-                if (stateTimer.seconds() >= PIVOT_SETTLE_TIME) {
+                if (stateTimer.seconds() >= pivotSettleTime) {
 
                     if (limelight.hasTarget()) {
                         setState(ShootState.ALIGNING);
                     }
                 }
+                break;
+            case ALIGNING:
                 break;
             default:
                 break;

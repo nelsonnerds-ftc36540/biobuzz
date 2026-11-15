@@ -57,7 +57,6 @@ public class UberNerdTele extends OpMode {
             case SHOOT:
                 shootController.update();
                 break;
-
         }
         telemetry.update();
     }

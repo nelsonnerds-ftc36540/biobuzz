@@ -1,10 +1,21 @@
 package org.firstinspires.ftc.teamcode;
 
+import static com.pedropathing.api.Paths.line;
+import static com.pedropathing.ivy.commands.Commands.lazy;
+import static com.pedropathing.ivy.pedro.PedroCommands.follow;
+
+import com.pedropathing.api.Paths;
 import com.pedropathing.drivetrain.DrivePowers;
 import com.pedropathing.follower.Follower;
 import com.pedropathing.follower.ManualDrive;
+import com.pedropathing.ivy.Command;
 import com.pedropathing.math.Pose;
+import com.pedropathing.paths.Path;
+
 import org.firstinspires.ftc.teamcode.pedro.Constants;
+
+import java.util.ArrayList;
+import java.util.List;
 
 public class Driver extends Subsystem {
     private final Follower follower;
@@ -14,7 +25,56 @@ public class Driver extends Subsystem {
         this.follower = Constants.create(hardwareMap);
     }
 
-    public void drive(){
+    public Pose relativePose(Pose currentPose, RelativePose targetRelativePose) {
+        double startHeading = currentPose.heading();
+        double targetHeading = startHeading + Math.toRadians(targetRelativePose.turnDegrees);
+
+        // Rotate forward/strafe offsets into field coordinates
+        double targetX = currentPose.x()
+                + (targetRelativePose.forwardInches * Math.cos(startHeading))
+                + (targetRelativePose.strafeInches * Math.sin(startHeading));
+
+        double targetY = currentPose.y()
+                + (targetRelativePose.forwardInches * Math.sin(startHeading))
+                - (targetRelativePose.strafeInches * Math.cos(startHeading));
+
+        return new Pose(targetX, targetY, targetHeading);
+
+    }
+
+    public Path relativePath(RelativePose... targetRelativePoses) {
+        if (targetRelativePoses.length == 0) {
+            throw new IllegalArgumentException("Must provide at least one RelativePose.");
+        }
+
+        Pose currentPose = follower.pose();
+        List<Pose> poses = new ArrayList<>();
+
+        // 1. Add the robot's current position as the start of the Bézier curve
+        poses.add(currentPose);
+
+        // 2. Convert every RelativePose into a field-centric Pose
+        // (Note: All offsets are measured relative to the starting currentPose)
+        for (RelativePose rel : targetRelativePoses) {
+            poses.add(relativePose(currentPose, rel));
+        }
+
+        // 3. Get the very last pose to set up linear heading interpolation
+        Pose finalPose = poses.get(poses.size() - 1);
+
+        // 4. Convert the List<Pose> to Pose[] for Paths.curve(...)
+        if (poses.size() == 2) {
+            return line(currentPose, finalPose).linear(currentPose, finalPose);
+        }
+        return Paths.curve(poses.toArray(new Pose[0])).linear(currentPose, finalPose);
+    }
+
+    // Accepts 1, 2, 3, or any number of RelativePoses in a single call!
+    public Command driveRelative(RelativePose... targetRelativePoses) {
+        return lazy(() -> follow(follower, relativePath(targetRelativePoses)));
+    }
+
+    public void drive() {
         DrivePowers powers = ManualDrive.fieldCentric(
                 -gamepad1.left_stick_y,
                 -gamepad1.left_stick_x,
@@ -23,24 +83,34 @@ public class Driver extends Subsystem {
         );
         ManualDrive.driveOrHold(follower, powers);
 
-        // relocalise button
+        // Relocalize button
         if (gamepad1.startWasPressed()) {
             Pose cornerPose = new Pose(10.5, 10.5, Math.toRadians(90));
-            // On the fly Pose creation, we dont recommend this for Autonomous. Only accepts radians for heading
-            follower.setPose(cornerPose); // overrides our pose
+            follower.setPose(cornerPose);
         }
 
         follower.update();
+        updateTelemetry();
+    }
 
-        Pose robotPose = follower.pose(); // returns a Pose object
+    public void update() {
+        follower.update();
+        updateTelemetry();
+    }
+
+    private void updateTelemetry() {
+        Pose robotPose = follower.pose();
         telemetry.addData("Robot X", robotPose.x());
         telemetry.addData("Robot Y", robotPose.y());
         telemetry.addData("Robot Heading", Math.toDegrees(robotPose.heading()));
-        // Math.toDegrees() is a built-in java method
     }
 
     public void setInitialPose() {
         follower.setPose(OpModeStorage.autonomousEndPose);
         follower.update();
+    }
+
+    public Follower getFollower() {
+        return follower;
     }
 }
