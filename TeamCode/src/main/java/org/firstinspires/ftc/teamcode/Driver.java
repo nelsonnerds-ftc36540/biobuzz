@@ -20,6 +20,8 @@ import java.util.List;
 public class Driver extends Subsystem {
     private final Follower follower;
 
+    private double headingOffset = 0;
+
     public Driver(RobotContext ctx) {
         super(ctx);
         this.follower = Constants.create(hardwareMap);
@@ -75,12 +77,18 @@ public class Driver extends Subsystem {
     }
 
     public void drive() {
+        // Yaw reset: treat the robot's current facing as "forward"
+        if (gamepad1.rightStickButtonWasReleased()) {
+            headingOffset = follower.pose().heading();
+        }
+
         DrivePowers powers = ManualDrive.fieldCentric(
                 -gamepad1.left_stick_y,
                 -gamepad1.left_stick_x,
                 -gamepad1.right_stick_x,
-                follower.pose().heading()
+                follower.pose().heading() - headingOffset
         );
+
         ManualDrive.driveOrHold(follower, powers);
 
         // Relocalize button

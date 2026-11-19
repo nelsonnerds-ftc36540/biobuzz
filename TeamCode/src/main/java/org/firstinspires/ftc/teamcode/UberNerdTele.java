@@ -49,6 +49,11 @@ public class UberNerdTele extends OpMode {
                 intake.run();
                 outtake.run();
                 scoopy.run();
+                limelight.run();
+
+                // just for testing
+                limelight.hasTarget();
+
                 if (gamepad1.right_stick_button && gamepad1.left_stick_button) {
                     shootController.startShootSequence();
                     state = State.SHOOT;

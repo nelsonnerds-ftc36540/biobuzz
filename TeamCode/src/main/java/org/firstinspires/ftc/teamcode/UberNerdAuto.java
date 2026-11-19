@@ -47,12 +47,10 @@ public class UberNerdAuto extends OpMode {
                 .then(scoopy.raiseScoopy().with(intake.stopIntake()));
     }
     public Command soloAutoRoutine() {
-        return sequential(
-                driver.driveRelative(new RelativePose(30.9,-23, 90)),
-                gatherPollen(),
-                driver.driveRelative(new RelativePose())
-
-        );
+        return driver.driveRelative(
+                new RelativePose(46, -18.5,  0),
+                new RelativePose(47,  0, 0)
+        ).with(Commands.waitMs(700).then(intake.startIntake()));
     }
 
     @Override

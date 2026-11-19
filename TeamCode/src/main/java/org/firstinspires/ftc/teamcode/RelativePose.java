@@ -5,7 +5,7 @@ public class RelativePose {
     public final double strafeInches;
     public final double turnDegrees;
 
-    public RelativePose(double forwardInches, double strafeInches, double turnDegrees) {
+    public RelativePose(double strafeInches, double forwardInches, double turnDegrees) {
         this.forwardInches = forwardInches;
         this.strafeInches = strafeInches;
         this.turnDegrees = turnDegrees;
