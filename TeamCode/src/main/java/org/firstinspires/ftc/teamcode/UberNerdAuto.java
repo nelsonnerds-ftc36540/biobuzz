@@ -12,6 +12,10 @@ import com.pedropathing.paths.Path;
 import com.pedropathing.ivy.Scheduler;
 import static com.pedropathing.ivy.Scheduler.schedule;
 import static com.pedropathing.ivy.groups.Groups.sequential;
+import org.firstinspires.ftc.teamcode.Constants.Alliance;
+import org.firstinspires.ftc.teamcode.Constants.Quadrant;
+
+import java.util.Map;
 
 @Autonomous
 public class UberNerdAuto extends OpMode {
@@ -23,6 +27,12 @@ public class UberNerdAuto extends OpMode {
     private Scoopy scoopy;
     private Outtake outtake;
     private LimelightController limelight;
+    private Quadrant quadrant;
+    private Alliance alliance;
+    Map<Constants.Alliance, Pose> AllianceToStartPose = Map.of(
+            Alliance.BLUE, Driver.blueScoringShoot,
+            Alliance.RED, Driver.redAudienceShoot
+    );
 
     // FACING FLOWER
     private final Pose facingRedScoringSideFlower = poseFactory.of(23, 48, 180);
@@ -31,8 +41,29 @@ public class UberNerdAuto extends OpMode {
     private final Pose shootingRedAudienceSideHive = poseFactory.of(56, 123, 90);
     private final Pose point4Control1 = poseFactory.of(13.6221, 82.4561, 0);
 
-
-
+/*
+shoot from A
+go to G
+collect
+go to C
+if(!limelightController.hasTarget(quadrant)) {
+    shoot from C
+    go to f1
+    collect
+    if(!limelightController.hasTarget(quadrant)) {
+            go to C
+            shoot from C
+    }
+} else {
+    go to B
+    shoot from B
+    go to f2
+    collect
+    go to f3
+    shoot from f3
+}
+go to p
+*/
 
     public Path facingRedScoringSideFlowerToShootingRedAudienceSideHive() {
         return Paths.curve(facingRedScoringSideFlower, point4Control1, shootingRedAudienceSideHive).linear(facingRedScoringSideFlower, shootingRedAudienceSideHive);
@@ -46,7 +77,7 @@ public class UberNerdAuto extends OpMode {
                 .then(driver.driveRelative(new RelativePose(-4.5, 0, 0)))
                 .then(scoopy.raiseScoopy().with(intake.stopIntake()));
     }
-    public Command soloAutoRoutine() {
+    public Command autoRoutine() {
         return driver.driveRelative(
                 new RelativePose(46, -18.5,  0),
                 new RelativePose(47,  0, 0)
@@ -68,9 +99,24 @@ public class UberNerdAuto extends OpMode {
 
     }
 
+    public void init_loop() {
+        if(gamepad1.a) {
+            alliance = Alliance.RED;
+            quadrant = Quadrant.RED_AUDIENCE;
+        }
+        if(gamepad1.b) {
+            alliance = Alliance.BLUE;
+            quadrant = Quadrant.BLUE_SCORING;
+        }
+        telemetry.addLine("Select Alliance!");
+        telemetry.addLine("A for Red, B for Blue.");
+        telemetry.addData("Alliance", alliance);
+    }
+
     @Override
     public void start() {
-        schedule(soloAutoRoutine());
+        schedule(autoRoutine());
+        follower.setPose(AllianceToStartPose.get(alliance));
     }
 
     @Override
@@ -87,5 +133,6 @@ public class UberNerdAuto extends OpMode {
     @Override
     public void stop() {
         OpModeStorage.autonomousEndPose = follower.pose(); //saves your position in that file
+        OpModeStorage.storedAlliance = alliance;
     }
 }

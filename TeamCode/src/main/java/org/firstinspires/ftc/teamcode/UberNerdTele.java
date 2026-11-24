@@ -3,6 +3,7 @@ package org.firstinspires.ftc.teamcode;
 
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
+import org.firstinspires.ftc.teamcode.Constants.Alliance;
 
 @TeleOp(name = "Nerds TeleOp (Pedro)")
 public class UberNerdTele extends OpMode {
@@ -11,9 +12,11 @@ public class UberNerdTele extends OpMode {
     private Intake intake;
     private Scoopy scoopy;
     private Outtake outtake;
+    private Transfer transfer;
 
     private LimelightController limelight;
     private ShootController shootController;
+    private Constants.Alliance alliance;
 
      enum State {
         DRIVE,
@@ -30,13 +33,33 @@ public class UberNerdTele extends OpMode {
         intake = new Intake(ctx);
         scoopy = new Scoopy(ctx);
         outtake = new Outtake(ctx);
+        transfer = new Transfer(ctx);
         limelight = new LimelightController(ctx);
-        shootController = new ShootController(telemetry, driver, outtake, limelight);
+        shootController = new ShootController(telemetry, driver, outtake, limelight, transfer, intake);
+        alliance = OpModeStorage.storedAlliance;
+
+    }
+
+    public void init_loop() {
+        if(alliance == null) {
+            if(gamepad1.a) {
+                alliance = Alliance.RED;
+            }
+            if(gamepad1.b) {
+                alliance = Alliance.BLUE;
+            }
+            telemetry.addLine("Select Alliance!");
+            telemetry.addLine("A for Red, B for Blue.");
+            telemetry.addData("Alliance", alliance);
+        }
     }
 
     @Override
     public void start(){
         driver.setInitialPose();
+
+        // TEMP OVERRIDE FOR TESTING TELE
+//        driver.getFollower().setPose(driver.redAudienceShoot);
 
     }
 
@@ -47,12 +70,10 @@ public class UberNerdTele extends OpMode {
             case DRIVE:
                 driver.drive();
                 intake.run();
-                outtake.run();
+                transfer.run();
+//                outtake.run();
                 scoopy.run();
                 limelight.run();
-
-                // just for testing
-                limelight.hasTarget();
 
                 if (gamepad1.right_stick_button && gamepad1.left_stick_button) {
                     shootController.startShootSequence();
@@ -61,6 +82,12 @@ public class UberNerdTele extends OpMode {
                 break;
             case SHOOT:
                 shootController.update();
+                if (shootController.state == ShootController.ShootState.INACTIVE) {
+                    state = State.DRIVE;
+                }
+                if (gamepad1.rightStickButtonWasPressed() && gamepad1.left_stick_button) {
+                    state = State.DRIVE;
+                }
                 break;
         }
         telemetry.update();

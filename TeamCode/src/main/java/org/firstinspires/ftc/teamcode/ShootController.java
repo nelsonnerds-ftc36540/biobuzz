@@ -10,10 +10,11 @@ public class ShootController {
     Outtake outtake;
     LimelightController limelight;
     Telemetry telemetry;
+    Transfer transfer;
 
-    // TODO: TRANSFER
+    Intake intake;
 
-    private enum ShootState {
+    enum ShootState {
         INACTIVE,
         SEARCHING,
         ALIGNING,
@@ -24,40 +25,75 @@ public class ShootController {
     ShootState state = ShootState.INACTIVE;
 
     private final ElapsedTime stateTimer = new ElapsedTime();
-
+    private final ElapsedTime shotTimer = new ElapsedTime();
+    private boolean feeding = false;
     private static final double pivotSettleTime = 0.3;
-    public ShootController(Telemetry telemetry, Driver driver, Outtake outtake, LimelightController limelight) {
+    private static final double transferTime = 3;
+    public int shotNum = 0;
+
+    private boolean pathStarted = false;
+
+    private Constants.Quadrant quadrant = null;
+    public ShootController(Telemetry telemetry, Driver driver, Outtake outtake, LimelightController limelight, Transfer transfer, Intake intake) {
         this.driver = driver;
         this.outtake = outtake;
         this.limelight = limelight;
         this.telemetry = telemetry;
+        this.transfer = transfer;
+        this.intake = intake;
 
     }
 
     public void startShootSequence(){
-        if (state == ShootState.INACTIVE) {
-            limelight.lookAtHive();
-            setState(ShootState.SEARCHING);
-        }
+        quadrant = driver.getQuadrant();
+        pathStarted = false;
+        limelight.lookAtHive();
+        setState(ShootState.SEARCHING);
     }
 
     public void update() {
-        telemetry.addData("llPivot position", limelight.llPivot.getPosition());
-        telemetry.addData("llPivot hiveDetectionAngle", limelight.hiveDetectionAngle);
-        telemetry.addData("limelight is looking at hive", limelight.isLookingAtHive());
         telemetry.addData("Current ShootController State", state);
+
         switch (state) {
             case INACTIVE:
                 break;
             case SEARCHING:
                 if (stateTimer.seconds() >= pivotSettleTime) {
-
-                    if (limelight.hasTarget()) {
+                    if (limelight.hasTarget(quadrant)) {
                         setState(ShootState.ALIGNING);
                     }
                 }
+                driver.drive();
                 break;
             case ALIGNING:
+                if (!pathStarted) {
+                    driver.toNearestShootPos();
+                    pathStarted = true;
+                }
+                driver.update(); // follower.update() + telemetry
+                if (!driver.getFollower().following()) {
+                    pathStarted = false;
+                    setState(ShootState.FEED_BALLS);
+                }
+                break;
+            case FEED_BALLS:
+                double targetVelocity = 960;
+                outtake.spinUp(targetVelocity);
+                if (outtake.isSpunUp(targetVelocity)) {
+                    transfer.start();
+                    intake.start();
+                    if (!feeding) {
+                        feeding = true;
+                        shotTimer.reset();
+                    }
+                    if(shotTimer.seconds() > transferTime) {
+                        transfer.stop();
+                        intake.stop();
+                        feeding = false;
+                        setState(ShootState.INACTIVE);
+                        break;
+                    }
+                }
                 break;
             default:
                 break;

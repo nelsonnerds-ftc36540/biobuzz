@@ -12,15 +12,29 @@ import com.pedropathing.ivy.Command;
 import com.pedropathing.math.Pose;
 import com.pedropathing.paths.Path;
 
+import org.firstinspires.ftc.robotcore.external.Const;
+import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
+import org.firstinspires.ftc.teamcode.Constants.Quadrant;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public class Driver extends Subsystem {
     private final Follower follower;
-
     private double headingOffset = 0;
+    public static Pose blueScoringShoot = new Pose(88, 130, Math.toRadians(90));
+    public static Pose blueAudienceShoot = new Pose(88, 9.625, Math.toRadians(270));
+    public static Pose redScoringShoot = new Pose(56, 130, Math.toRadians(90));
+    public static Pose redAudienceShoot = new Pose(56, 9.625, Math.toRadians(270));
+    Map<Quadrant, Pose> ShootPose = Map.of(
+        Quadrant.BLUE_SCORING, blueScoringShoot,
+        Quadrant.BLUE_AUDIENCE, blueAudienceShoot,
+        Quadrant.RED_SCORING, redScoringShoot,
+        Quadrant.RED_AUDIENCE, redAudienceShoot
+    );
 
     public Driver(RobotContext ctx) {
         super(ctx);
@@ -71,6 +85,37 @@ public class Driver extends Subsystem {
         return Paths.curve(poses.toArray(new Pose[0])).linear(currentPose, finalPose);
     }
 
+    public Quadrant getQuadrant() {
+        Pose pose = follower.pose();
+        if(pose.x() > 70.75) {
+            //blue
+            if(pose.y() > 70.75) {
+                //scoring
+                return Quadrant.BLUE_SCORING;
+            } else {
+                //audience
+                return Quadrant.BLUE_AUDIENCE;
+            }
+        } else {
+            //red
+            if(pose.y() > 70.75) {
+                //scoring
+                return Quadrant.RED_SCORING;
+            } else {
+                //audience
+                return Quadrant.RED_AUDIENCE;
+            }
+        }
+    }
+    public void toNearestShootPos() {
+        Pose currentPose = follower.pose();
+        Pose targetPose = ShootPose.get(getQuadrant());
+        telemetry.addData("Quadrant", getQuadrant());
+        telemetry.addData("target pose", targetPose);
+        Path shootPath = line(currentPose, targetPose).linear(currentPose, targetPose);
+        follower.follow(shootPath);
+    }
+
     // Accepts 1, 2, 3, or any number of RelativePoses in a single call!
     public Command driveRelative(RelativePose... targetRelativePoses) {
         return lazy(() -> follow(follower, relativePath(targetRelativePoses)));
@@ -81,11 +126,12 @@ public class Driver extends Subsystem {
         if (gamepad1.rightStickButtonWasReleased()) {
             headingOffset = follower.pose().heading();
         }
+        double speedScale = gamepad1.left_bumper ? 0.3 : 1.0;
 
         DrivePowers powers = ManualDrive.fieldCentric(
-                -gamepad1.left_stick_y,
-                -gamepad1.left_stick_x,
-                -gamepad1.right_stick_x,
+                -gamepad1.left_stick_y * speedScale,
+                -gamepad1.left_stick_x * speedScale,
+                -gamepad1.right_stick_x * speedScale,
                 follower.pose().heading() - headingOffset
         );
 

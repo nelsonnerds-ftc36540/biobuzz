@@ -1,0 +1,31 @@
+package org.firstinspires.ftc.teamcode;
+
+import com.qualcomm.robotcore.hardware.DcMotor;
+
+public class Transfer extends Subsystem{
+    private final DcMotor transfer;
+    private double transferSpeed = 0.7;
+    private boolean spinning = false;
+    public Transfer(RobotContext ctx) {
+        super(ctx);
+        transfer = ctx.hardwareMap.get(DcMotor.class, "transfer");
+    }
+
+    public void start(){
+        transfer.setPower(transferSpeed);
+    }
+    public void stop(){
+        transfer.setPower(0);
+    }
+    public void run() {
+        if (gamepad1.yWasPressed()) {
+            if (spinning) {
+                stop();
+                spinning = false;
+            } else {
+                start();
+                spinning = true;
+            }
+        }
+    }
+}

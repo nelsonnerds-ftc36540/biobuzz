@@ -2,14 +2,15 @@ package org.firstinspires.ftc.teamcode;
 
 import com.qualcomm.hardware.limelightvision.LLResult;
 import com.qualcomm.hardware.limelightvision.LLResultTypes;
-import com.qualcomm.hardware.limelightvision.LLStatus;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.robotcore.hardware.Servo;
+import org.firstinspires.ftc.teamcode.Constants.Quadrant;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 public class LimelightController extends Subsystem {
@@ -19,13 +20,6 @@ public class LimelightController extends Subsystem {
     public boolean pivotDown = false;
 
     private final Limelight3A limelight;
-
-    private enum Quadrant {
-        BLUE_AUDIENCE,
-        BLUE_SCORING,
-        RED_AUDIENCE,
-        RED_SCORING
-    }
 
     public LimelightController(RobotContext ctx){
         super(ctx);
@@ -47,9 +41,18 @@ public class LimelightController extends Subsystem {
         return llPivot.getPosition() == hiveDetectionAngle;
     }
 
-    private static final Set<Integer> BLUE_SCORING = new HashSet<>(Arrays.asList(42, 43, 44, 45));
+    private static final Set<Integer> BLUE_SCORING_TAGS = new HashSet<>(Arrays.asList(42, 43, 44, 45));
+    private static final Set<Integer> BLUE_AUDIENCE_TAGS = new HashSet<>(Arrays.asList(38, 39, 40, 41));
+    private static final Set<Integer> RED_AUDIENCE_TAGS = new HashSet<>(Arrays.asList(34, 35, 36, 37));
+    private static final Set<Integer> RED_SCORING_TAGS = new HashSet<>(Arrays.asList(30, 31, 32, 33));
+    Map<Constants.Quadrant, Set<Integer>> tagsByQuadrant = Map.of(
+            Quadrant.BLUE_SCORING, BLUE_SCORING_TAGS,
+            Quadrant.BLUE_AUDIENCE, BLUE_AUDIENCE_TAGS,
+            Quadrant.RED_SCORING, RED_SCORING_TAGS,
+            Quadrant.RED_AUDIENCE, RED_AUDIENCE_TAGS
+    );
 
-    public boolean hasTarget() {
+    public boolean hasTarget(Constants.Quadrant quadrant) {
         LLResult result = limelight.getLatestResult();
         if (result == null) {
             telemetry.addLine("result is null (not started / not connected)");
@@ -66,7 +69,7 @@ public class LimelightController extends Subsystem {
 
         boolean seesGoal = false;
         for (int id : fiducialIds) {
-            if (BLUE_SCORING.contains(id)) {
+            if (tagsByQuadrant.get(quadrant).contains(id)) {
                 seesGoal = true;
                 break;
             }
