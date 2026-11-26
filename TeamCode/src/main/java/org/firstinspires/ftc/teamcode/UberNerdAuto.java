@@ -3,19 +3,21 @@ package org.firstinspires.ftc.teamcode;
 import com.pedropathing.api.Paths;
 import com.pedropathing.ivy.Command;
 import com.pedropathing.ivy.commands.Commands;
+import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.pedropathing.follower.Follower;
 import com.pedropathing.api.PoseFactory;
 import com.pedropathing.math.Pose;
-import com.pedropathing.paths.Path;
 import com.pedropathing.ivy.Scheduler;
-import static com.pedropathing.ivy.Scheduler.schedule;
-import static com.pedropathing.ivy.groups.Groups.sequential;
-import org.firstinspires.ftc.teamcode.Constants.Alliance;
-import org.firstinspires.ftc.teamcode.Constants.Quadrant;
+import com.qualcomm.robotcore.util.ElapsedTime;
 
-import java.util.Map;
+import static com.pedropathing.ivy.Scheduler.schedule;
+import org.firstinspires.ftc.teamcode.Constants.Alliance;
+import org.firstinspires.ftc.teamcode.Constants.Station;
+import org.firstinspires.ftc.teamcode.Constants.ParkingSpot;
+
+import java.util.List;
 
 @Autonomous
 public class UberNerdAuto extends OpMode {
@@ -26,20 +28,25 @@ public class UberNerdAuto extends OpMode {
     private Intake intake;
     private Scoopy scoopy;
     private Outtake outtake;
+    private Transfer transfer;
     private LimelightController limelight;
-    private Quadrant quadrant;
-    private Alliance alliance;
-    Map<Constants.Alliance, Pose> AllianceToStartPose = Map.of(
-            Alliance.BLUE, Driver.blueScoringShoot,
-            Alliance.RED, Driver.redAudienceShoot
-    );
+    private Alliance alliance = Alliance.BLUE;
+    private ParkingSpot parkingSpot = ParkingSpot.CORNER;
 
-    // FACING FLOWER
-    private final Pose facingRedScoringSideFlower = poseFactory.of(23, 48, 180);
 
-    // SHOOTING BACK BLUE
-    private final Pose shootingRedAudienceSideHive = poseFactory.of(56, 123, 90);
     private final Pose point4Control1 = poseFactory.of(13.6221, 82.4561, 0);
+    private long lastTelem = 0;
+    private boolean onlyPartB = false;
+    private final ElapsedTime timer = new ElapsedTime();
+
+    private Pose sA;
+    private Pose sB;
+    private Pose sC;
+    private Pose sG;
+    private Pose sF1;
+    private Pose sF2;
+    private Pose sF3;
+    private Pose sP;
 
 /*
 shoot from A
@@ -65,69 +72,149 @@ if(!limelightController.hasTarget(quadrant)) {
 go to p
 */
 
-    public Path facingRedScoringSideFlowerToShootingRedAudienceSideHive() {
-        return Paths.curve(facingRedScoringSideFlower, point4Control1, shootingRedAudienceSideHive).linear(facingRedScoringSideFlower, shootingRedAudienceSideHive);
-    }
+/*
+start at B
+shoot from B
+go to f2
+collect
+go to f3
+shoot from f3
+go to p
+*/
 
     public Command gatherPollen() {
-        return (intake.startIntake().with(scoopy.lowerScoopy()))
+        return (intake.startIntake()
+//                .with(scoopy.lowerScoopy())
+        )
                 .then(Commands.waitMs(1000))
                 .then(driver.driveRelative(new RelativePose(4.5, 0, 0)))
                 .then(Commands.waitMs(2000))
                 .then(driver.driveRelative(new RelativePose(-4.5, 0, 0)))
-                .then(scoopy.raiseScoopy().with(intake.stopIntake()));
+                .then(
+//                        scoopy.raiseScoopy().with(
+                                intake.stopIntake()
+//                        )
+                );
     }
-    public Command autoRoutine() {
-        return driver.driveRelative(
-                new RelativePose(46, -18.5,  0),
-                new RelativePose(47,  0, 0)
-        ).with(Commands.waitMs(700).then(intake.startIntake()));
+    public Command autoRoutinePartA() {
+        return driver.driveToPose(sC);
+    }
+    public Command autoRoutinePartB() {
+        return driver.driveToPose(sB)
+                .then(outtake.shoot(Station.B))
+                .then(driver.driveToPose(sF2))
+                .then(gatherPollen())
+                .then(driver.driveToPose(sF3))
+                .then(outtake.shoot(Station.F3));
+    }
+
+    public Command waitForTip() {
+        return Commands.waitMs(26000).until(() -> limelight.hasTarget(driver.getQuadrant()));
     }
 
     @Override
     public void init() {
+        List<LynxModule> hubs = hardwareMap.getAll(LynxModule.class);
+        for (LynxModule hub : hubs) {
+            hub.setBulkCachingMode(LynxModule.BulkCachingMode.AUTO);
+        }
+
         RobotContext ctx = new RobotContext(hardwareMap, gamepad1, gamepad2, telemetry);
         driver = new Driver(ctx);
         intake = new Intake(ctx);
         scoopy = new Scoopy(ctx);
+        transfer = new Transfer(ctx);
         outtake = new Outtake(ctx);
+        outtake.transfer = transfer;
+        outtake.intake = intake;
         limelight = new LimelightController(ctx);
 
         Scheduler.reset();
         follower = driver.getFollower();
         follower.update();
-
     }
 
     public void init_loop() {
-        if(gamepad1.a) {
+        if(gamepad1.aWasPressed()) {
             alliance = Alliance.RED;
-            quadrant = Quadrant.RED_AUDIENCE;
         }
-        if(gamepad1.b) {
+        if(gamepad1.bWasPressed()) {
             alliance = Alliance.BLUE;
-            quadrant = Quadrant.BLUE_SCORING;
         }
+
+        if(gamepad1.dpadDownWasPressed()) {
+            parkingSpot = ParkingSpot.INSIDE;
+        }
+        if(gamepad1.dpadUpWasPressed()) {
+            parkingSpot = ParkingSpot.CORNER;
+        }
+
+        if(gamepad1.dpadLeftWasPressed()) {
+            onlyPartB = false;
+        }
+        if(gamepad1.dpadRightWasPressed()) {
+            onlyPartB = true;
+        }
+
         telemetry.addLine("Select Alliance!");
         telemetry.addLine("A for Red, B for Blue.");
         telemetry.addData("Alliance", alliance);
+        telemetry.addLine("----------------------------");
+        telemetry.addLine("Select Routine!");
+        telemetry.addLine("DPad Left for Full Auto, DPad Right for Part B Only");
+        telemetry.addData("Routine", onlyPartB ? "Part B Only" : "Full Auto");
+        telemetry.addLine("----------------------------");
+        telemetry.addLine("Select Parking Spot!");
+        telemetry.addLine("DPad Down for Inside, DPad Up for Corner");
+        telemetry.addData("Parking Spot", parkingSpot);
+
     }
 
     @Override
     public void start() {
-        schedule(autoRoutine());
-        follower.setPose(AllianceToStartPose.get(alliance));
+        driver.alliance = alliance;
+        sA = Station.A.forAlliance(alliance);
+        sB = Station.B.forAlliance(alliance);
+        sC = Station.C.forAlliance(alliance);
+        sF2 = Station.F2.forAlliance(alliance);
+        sF3 = Station.F3.forAlliance(alliance);
+
+        Station parkingStation = parkingSpot == ParkingSpot.CORNER ? Station.P1 : Station.P2;
+        sP = parkingStation.forAlliance(alliance);
+
+        Command partB = autoRoutinePartB();
+        Command partA = autoRoutinePartA();
+        Command park = driver.driveToPose(sP);
+
+        timer.reset();
+
+        if (onlyPartB) {
+            follower.setPose(sB);
+            schedule(waitForTip().then(Commands.conditional(
+                () -> limelight.hasTarget(driver.getQuadrant()),
+                partB.until(() -> timer.seconds() >= 25).then(park),
+                park
+            )));
+        } else {
+            follower.setPose(sA);
+            schedule(partA.then(partB.then(park)));
+        }
     }
 
     @Override
     public void loop() {
         follower.update();
-        Scheduler.execute();
 
         telemetry.addData("X", follower.pose().x());
         telemetry.addData("Y", follower.pose().y());
         telemetry.addData("Heading", Math.toDegrees(follower.pose().heading()));
-        telemetry.update();
+
+        if (System.currentTimeMillis() - lastTelem > 100) {
+            telemetry.update();
+            lastTelem = System.currentTimeMillis();
+        }
+        Scheduler.execute();
+
     }
 
     @Override

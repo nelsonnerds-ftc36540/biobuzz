@@ -1,8 +1,8 @@
 package org.firstinspires.ftc.teamcode;
 
+import com.pedropathing.math.Pose;
+
 public class Constants {
-    public static Enum Quadrant;
-    public static Enum Alliance;
     public enum Quadrant {
         BLUE_AUDIENCE,
         BLUE_SCORING,
@@ -13,4 +13,46 @@ public class Constants {
         RED,
         BLUE
     }
+
+    public enum ParkingSpot {
+        INSIDE,
+        CORNER
+    }
+/*
+    public enum Station {
+        A, // home prime shooting position
+        B, // opposite prime shooting position
+        C, // home secondary shooting position from the corner
+        G, // garden
+        F1, // side wall flower
+        F2, // opposite wall flower
+        F3, // opposite secondary shooting position, angled from flower
+        P // parking space
+    }
+*/
+    public enum Station {
+        A(88, 130, 90),
+        B(80, 9.625, 270),
+        C(117.5,126.5,55),
+        F2(96.75, 19.625, 270),
+        F3(96.75, 19.625, 280),
+        P1(131.9,  17.5, 270),
+        P2(131.9,  51.5,270);
+
+        private static final double FIELD = 141.5;
+        private final double x, y, headingDeg; // blue-side values
+
+        Station(double x, double y, double headingDeg) {
+            this.x = x; this.y = y; this.headingDeg = headingDeg;
+        }
+
+        public Pose forAlliance(Alliance a) {
+            if (a == Alliance.BLUE) {
+                return new Pose(x, y, Math.toRadians(headingDeg));
+            }
+            // 180° rotation about field center
+            return new Pose(FIELD - x, FIELD - y, Math.toRadians((headingDeg + 180) % 360));
+        }
+    }
+
 }

@@ -16,18 +16,23 @@ import org.firstinspires.ftc.robotcore.external.Const;
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 import org.firstinspires.ftc.teamcode.Constants.Quadrant;
+import org.firstinspires.ftc.teamcode.Constants.Alliance;
+import org.firstinspires.ftc.teamcode.Constants.Station;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Arrays;
 
 public class Driver extends Subsystem {
     private final Follower follower;
     private double headingOffset = 0;
+
+    public Alliance alliance;
     public static Pose blueScoringShoot = new Pose(88, 130, Math.toRadians(90));
-    public static Pose blueAudienceShoot = new Pose(88, 9.625, Math.toRadians(270));
-    public static Pose redScoringShoot = new Pose(56, 130, Math.toRadians(90));
+    public static Pose blueAudienceShoot = new Pose(82, 9.625, Math.toRadians(270));
+    public static Pose redScoringShoot = new Pose(62, 130, Math.toRadians(90));
     public static Pose redAudienceShoot = new Pose(56, 9.625, Math.toRadians(270));
     Map<Quadrant, Pose> ShootPose = Map.of(
         Quadrant.BLUE_SCORING, blueScoringShoot,
@@ -85,6 +90,23 @@ public class Driver extends Subsystem {
         return Paths.curve(poses.toArray(new Pose[0])).linear(currentPose, finalPose);
     }
 
+    public Path pathTo(Pose... targets) {
+        if (targets.length == 0) {
+            throw new IllegalArgumentException("Must provide at least one Pose.");
+        }
+
+        Pose currentPose = follower.pose();
+        List<Pose> poses = new ArrayList<>();
+        poses.add(currentPose);
+        poses.addAll(Arrays.asList(targets));
+
+        Pose finalPose = poses.get(poses.size() - 1);
+
+        if (poses.size() == 2) {
+            return line(currentPose, finalPose).linear(currentPose, finalPose);
+        }
+        return Paths.curve(poses.toArray(new Pose[0])).linear(currentPose, finalPose);
+    }
     public Quadrant getQuadrant() {
         Pose pose = follower.pose();
         if(pose.x() > 70.75) {
@@ -115,11 +137,16 @@ public class Driver extends Subsystem {
         Path shootPath = line(currentPose, targetPose).linear(currentPose, targetPose);
         follower.follow(shootPath);
     }
-
     // Accepts 1, 2, 3, or any number of RelativePoses in a single call!
     public Command driveRelative(RelativePose... targetRelativePoses) {
         return lazy(() -> follow(follower, relativePath(targetRelativePoses)));
     }
+
+    // Accepts 1, 2, 3, or any number of Poses in a single call!
+    public Command driveToPose(Pose... poses) {
+        return lazy(() -> follow(follower, pathTo(poses)));
+    }
+
 
     public void drive() {
         // Yaw reset: treat the robot's current facing as "forward"
@@ -167,4 +194,5 @@ public class Driver extends Subsystem {
     public Follower getFollower() {
         return follower;
     }
+
 }

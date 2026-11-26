@@ -1,9 +1,12 @@
 package org.firstinspires.ftc.teamcode;
 
 
+import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import org.firstinspires.ftc.teamcode.Constants.Alliance;
+
+import java.util.List;
 
 @TeleOp(name = "Nerds TeleOp (Pedro)")
 public class UberNerdTele extends OpMode {
@@ -27,6 +30,10 @@ public class UberNerdTele extends OpMode {
 
     @Override
     public void init() {
+        List<LynxModule> hubs = hardwareMap.getAll(LynxModule.class);
+        for (LynxModule hub : hubs) {
+            hub.setBulkCachingMode(LynxModule.BulkCachingMode.AUTO);
+        }
 
         RobotContext ctx = new RobotContext(hardwareMap, gamepad1, gamepad2, telemetry);
         driver = new Driver(ctx);
@@ -57,6 +64,8 @@ public class UberNerdTele extends OpMode {
     @Override
     public void start(){
         driver.setInitialPose();
+        driver.alliance = alliance;
+
 
         // TEMP OVERRIDE FOR TESTING TELE
 //        driver.getFollower().setPose(driver.redAudienceShoot);
