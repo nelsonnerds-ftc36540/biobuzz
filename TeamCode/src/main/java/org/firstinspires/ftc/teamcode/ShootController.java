@@ -59,6 +59,7 @@ public class ShootController {
                 break;
             case SEARCHING:
                 if (stateTimer.seconds() >= pivotSettleTime) {
+                    telemetry.addData("quadrant", quadrant);
                     if (limelight.hasTarget(quadrant)) {
                         setState(ShootState.ALIGNING);
                     }
@@ -77,7 +78,7 @@ public class ShootController {
                 }
                 break;
             case FEED_BALLS:
-                double targetVelocity = 960;
+                double targetVelocity = outtake.pollenVel;
                 outtake.spinUp(targetVelocity);
                 if (outtake.isSpunUp(targetVelocity)) {
                     transfer.start();

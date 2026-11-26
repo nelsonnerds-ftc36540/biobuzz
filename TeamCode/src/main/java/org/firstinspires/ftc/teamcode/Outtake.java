@@ -14,54 +14,54 @@ import com.qualcomm.robotcore.hardware.Servo;
 public class Outtake extends Subsystem {
 
     private final DcMotorEx outtakeMotor;
+    public final double pollenVel = 600; // ticks per second
+    public final double nectarVel = 650;
+    private double curTargetVel = pollenVel;
+    public double curVel;
     public Transfer transfer;
     public Intake intake;
-    private double highVel = 1600; //TICKS PER SECOND
-    private double lowVel = 900;
-    private double curTargetVel = highVel;
-    public double curVel;
+
     double[] stepSizes = {10, 1, 0.1, 0.01, 0.001};
     int stepIndex = 1;
-    double F = 0;
-    double P = 0;
-    public Outtake(RobotContext ctx){
+    double F = 32.5; // start near 32767 / maxTicksPerSec
+    double P = 90;
+
+    public Outtake(RobotContext ctx) {
         super(ctx);
         outtakeMotor = ctx.hardwareMap.get(DcMotorEx.class, "outtake");
-//        outtakeMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-//        outtakeMotor.setDirection(DcMotorSimple.Direction.REVERSE);
-//        PIDFCoefficients pidfCoefficients = new PIDFCoefficients(P, 0, 0, F);
-//        outtakeMotor.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, pidfCoefficients);
+        outtakeMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+        outtakeMotor.setDirection(DcMotorSimple.Direction.REVERSE);
+        applyPIDF();
     }
-    public void run(){
-        if(gamepad1.yWasPressed()) {
-            if(curTargetVel == highVel) {
-                curTargetVel = lowVel;
-            } else {
-                curTargetVel = highVel;
-            }
+
+    private void applyPIDF() {
+        outtakeMotor.setPIDFCoefficients(
+            DcMotor.RunMode.RUN_USING_ENCODER,
+            new PIDFCoefficients(P, 0, 0, F)
+        );
+    }
+
+    public void run() {
+        boolean changed = false;
+
+        if (gamepad1.yWasPressed()) {
+            curTargetVel = (curTargetVel == pollenVel) ? nectarVel : pollenVel;
         }
-        if(gamepad1.bWasPressed()) {
+        if (gamepad1.bWasPressed()) {
             stepIndex = (stepIndex + 1) % stepSizes.length;
         }
-        if(gamepad1.dpadRightWasPressed()){
-            F += stepSizes[stepIndex];
-        }
-        if(gamepad1.dpadLeftWasPressed()){
-            F -= stepSizes[stepIndex];
-        }
-        if(gamepad1.dpadUpWasPressed()){
-            P += stepSizes[stepIndex];
-        }
-        if(gamepad1.dpadDownWasPressed()){
-            P -= stepSizes[stepIndex];
-        }
+        if (gamepad1.dpadRightWasPressed())   { F += stepSizes[stepIndex]; changed = true; }
+        if (gamepad1.dpadLeftWasPressed())    { F -= stepSizes[stepIndex]; changed = true; }
+        if (gamepad1.dpadUpWasPressed())      { P += stepSizes[stepIndex]; changed = true; }
+        if (gamepad1.dpadDownWasPressed())    { P -= stepSizes[stepIndex]; changed = true; }
+        if (gamepad1.leftBumperWasPressed())  {curTargetVel -= 10;}
+        if (gamepad1.rightBumperWasPressed()) {curTargetVel += 10;}
 
-        PIDFCoefficients pidfCoefficients = new PIDFCoefficients(P, 0, 0, F);
-        outtakeMotor.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, pidfCoefficients);
+        if (changed) applyPIDF();
 
-        outtakeMotor.setPower(curTargetVel);
+        outtakeMotor.setVelocity(curTargetVel); // ticks/sec, not setPower
 
-        double curVel = outtakeMotor.getVelocity();
+        curVel = outtakeMotor.getVelocity();
         double error = curTargetVel - curVel;
 
         telemetry.addData("Target Velocity", curTargetVel);

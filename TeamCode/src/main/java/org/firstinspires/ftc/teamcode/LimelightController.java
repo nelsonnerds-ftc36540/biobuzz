@@ -66,6 +66,7 @@ public class LimelightController extends Subsystem {
             fiducialIds.add(f.getFiducialId());
         }
         telemetry.addData("Fiducial IDs", fiducialIds);
+        telemetry.addData("looking for", tagsByQuadrant.get(quadrant));
 
         boolean seesGoal = false;
         for (int id : fiducialIds) {

@@ -149,6 +149,7 @@ public class Driver extends Subsystem {
 
 
     public void drive() {
+        telemetry.addData("alliance from driver", alliance);
         // Yaw reset: treat the robot's current facing as "forward"
         if (gamepad1.rightStickButtonWasReleased()) {
             headingOffset = follower.pose().heading();

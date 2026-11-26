@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode;
 
 
+import com.pedropathing.math.Pose;
 import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
@@ -63,15 +64,13 @@ public class UberNerdTele extends OpMode {
 
     @Override
     public void start(){
-        driver.setInitialPose();
         driver.alliance = alliance;
-
-
-        // TEMP OVERRIDE FOR TESTING TELE
-//        driver.getFollower().setPose(driver.redAudienceShoot);
-
+        if (OpModeStorage.autonomousEndPose == null) {
+            OpModeStorage.autonomousEndPose = Constants.Station.A.forAlliance(alliance);
+        }
+        driver.setInitialPose();
     }
-
+    private boolean outtakerunning  = false;
     @Override
     public void loop() {
         telemetry.addData("Current State", state);
@@ -80,9 +79,14 @@ public class UberNerdTele extends OpMode {
                 driver.drive();
                 intake.run();
                 transfer.run();
-//                outtake.run();
-                scoopy.run();
-                limelight.run();
+//                if (gamepad1.leftTriggerWasPressed()) {
+//                    outtakerunning = !outtakerunning;
+//                }
+//                if (outtakerunning) {
+//                    outtake.run();
+//                }
+//                scoopy.run();
+//                limelight.run();
 
                 if (gamepad1.right_stick_button && gamepad1.left_stick_button) {
                     shootController.startShootSequence();
