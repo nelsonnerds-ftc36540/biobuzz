@@ -28,6 +28,8 @@ import java.util.Arrays;
 public class Driver extends Subsystem {
     private final Follower follower;
     private double headingOffset = 0;
+    public double speedScale;
+    public double maxSpeed = 1;
 
     public Alliance alliance;
     public static Pose blueScoringShoot = new Pose(88, 130, Math.toRadians(90));
@@ -129,11 +131,29 @@ public class Driver extends Subsystem {
             }
         }
     }
+
+    public Quadrant getAllianceQuadrant() {
+        Pose pose = follower.pose();
+        if(pose.y() >= 70.75) {
+            if (alliance == Alliance.BLUE) {
+                return Quadrant.BLUE_SCORING;
+            } else {
+                return Quadrant.RED_SCORING;
+            }
+        } else {
+            if (alliance == Alliance.BLUE) {
+                return Quadrant.BLUE_AUDIENCE;
+            } else {
+                return Quadrant.RED_AUDIENCE;
+            }
+        }
+    }
+
     public void toNearestShootPos() {
-        Pose currentPose = follower.pose();
-        Pose targetPose = ShootPose.get(getQuadrant());
+        Pose targetPose = ShootPose.get(getAllianceQuadrant());
         telemetry.addData("Quadrant", getQuadrant());
         telemetry.addData("target pose", targetPose);
+        Pose currentPose = follower.pose();
         Path shootPath = line(currentPose, targetPose).linear(currentPose, targetPose);
         follower.follow(shootPath);
     }
@@ -154,7 +174,7 @@ public class Driver extends Subsystem {
         if (gamepad1.rightStickButtonWasReleased()) {
             headingOffset = follower.pose().heading();
         }
-        double speedScale = gamepad1.left_bumper ? 0.3 : 1.0;
+        speedScale = gamepad1.left_bumper ? Math.floor(maxSpeed / 3) : maxSpeed;
 
         DrivePowers powers = ManualDrive.fieldCentric(
                 -gamepad1.left_stick_y * speedScale,

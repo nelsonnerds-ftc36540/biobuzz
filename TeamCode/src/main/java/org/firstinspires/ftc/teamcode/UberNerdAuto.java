@@ -97,7 +97,16 @@ go to p
                 );
     }
     public Command autoRoutinePartA() {
-        return driver.driveToPose(sC);
+        return outtake.shoot(Station.A)
+                .then(driver.driveToPose(sG))
+                .with(intake.startIntake())
+                .then(Commands.waitMs(500))
+                .then(driver.driveToPose(sC))
+                .then(Commands.conditional(() -> limelight.hasTarget(driver.getAllianceQuadrant()),
+                        outtake.shoot(Station.C)
+                                .then(driver.driveToPose(sF1))
+                                .then(gatherPollen()),
+                        driver.driveToPose(sC)));
     }
     public Command autoRoutinePartB() {
         return driver.driveToPose(sB)

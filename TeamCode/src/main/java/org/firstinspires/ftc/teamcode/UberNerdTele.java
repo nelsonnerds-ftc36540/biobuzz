@@ -8,8 +8,9 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import org.firstinspires.ftc.teamcode.Constants.Alliance;
 
 import java.util.List;
+import java.util.concurrent.Callable;
 
-@TeleOp(name = "Nerds TeleOp (Pedro)")
+@TeleOp
 public class UberNerdTele extends OpMode {
 
     private Driver driver;
@@ -44,7 +45,7 @@ public class UberNerdTele extends OpMode {
         transfer = new Transfer(ctx);
         limelight = new LimelightController(ctx);
         shootController = new ShootController(telemetry, driver, outtake, limelight, transfer, intake);
-        alliance = OpModeStorage.storedAlliance;
+//        alliance = OpModeStorage.storedAlliance;
 
     }
 
@@ -56,18 +57,27 @@ public class UberNerdTele extends OpMode {
             if(gamepad1.b) {
                 alliance = Alliance.BLUE;
             }
+            if(gamepad1.dpadUpWasPressed() && driver.maxSpeed < 1) {
+                driver.maxSpeed += 0.1;
+            }
+            if(gamepad1.dpadDownWasPressed() && driver.maxSpeed > 0.1) {
+                driver.maxSpeed -= 0.1;
+            }
             telemetry.addLine("Select Alliance!");
             telemetry.addLine("A for Red, B for Blue.");
             telemetry.addData("Alliance", alliance);
+            telemetry.addLine("Select Speed!");
+            telemetry.addLine("DPad Up and Down for Speed.");
+            telemetry.addData("Speed", driver.maxSpeed);
         }
     }
 
     @Override
     public void start(){
         driver.alliance = alliance;
-        if (OpModeStorage.autonomousEndPose == null) {
-            OpModeStorage.autonomousEndPose = Constants.Station.A.forAlliance(alliance);
-        }
+//        if (OpModeStorage.autonomousEndPose == null) {
+        OpModeStorage.autonomousEndPose = Constants.Station.A.forAlliance(alliance);
+//        }
         driver.setInitialPose();
     }
     private boolean outtakerunning  = false;
@@ -79,17 +89,15 @@ public class UberNerdTele extends OpMode {
                 driver.drive();
                 intake.run();
                 transfer.run();
-//                if (gamepad1.leftTriggerWasPressed()) {
-//                    outtakerunning = !outtakerunning;
-//                }
-//                if (outtakerunning) {
-//                    outtake.run();
-//                }
-//                scoopy.run();
-//                limelight.run();
-
-                if (gamepad1.right_stick_button && gamepad1.left_stick_button) {
-                    shootController.startShootSequence();
+                if (gamepad1.leftTriggerWasPressed()) {
+                    outtakerunning = !outtakerunning;
+                }
+                if (outtakerunning) {
+                    outtake.run();
+                }
+                scoopy.run();
+                if (gamepad1.right_trigger_pressed && gamepad1.left_trigger_pressed) {
+                    shootController.startShootSequence(gamepad1.right_trigger_pressed);
                     state = State.SHOOT;
                 }
                 break;
@@ -97,9 +105,11 @@ public class UberNerdTele extends OpMode {
                 shootController.update();
                 if (shootController.state == ShootController.ShootState.INACTIVE) {
                     state = State.DRIVE;
+                    outtake.spinUp(0);
                 }
-                if (gamepad1.rightStickButtonWasPressed() && gamepad1.left_stick_button) {
+                if (gamepad1.a) {
                     state = State.DRIVE;
+                    outtake.spinUp(0);
                 }
                 break;
         }
