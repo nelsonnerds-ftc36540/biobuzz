@@ -83,18 +83,12 @@ go to p
 */
 
     public Command gatherPollen() {
-        return (intake.startIntake()
-//                .with(scoopy.lowerScoopy())
-        )
+        return (intake.startIntake().with(scoopy.lowerScoopy()))
                 .then(Commands.waitMs(1000))
                 .then(driver.driveRelative(new RelativePose(4.5, 0, 0)))
                 .then(Commands.waitMs(2000))
                 .then(driver.driveRelative(new RelativePose(-4.5, 0, 0)))
-                .then(
-//                        scoopy.raiseScoopy().with(
-                                intake.stopIntake()
-//                        )
-                );
+                .then(scoopy.raiseScoopy().with(intake.stopIntake()));
     }
     public Command autoRoutinePartA() {
         return outtake.shoot(Station.A)

@@ -6,8 +6,8 @@ import com.qualcomm.robotcore.hardware.Servo;
 
 public class Scoopy extends Subsystem {
     private final Servo scoopyServo;
-    private final double scoopyUpPos = 0.875;
-    private final double scoopyDownPos = 0.509; // with jiggle
+    private final double scoopyUpPos = 0.950;
+    private final double scoopyDownPos = 0.509;
     private boolean scoopyDown = false;
     public Scoopy(RobotContext ctx){
         super(ctx);
@@ -21,6 +21,16 @@ public class Scoopy extends Subsystem {
         scoopyServo.setPosition(scoopyDownPos);
     }
     public void run(){
+
+        // CALIBRATION
+        if (gamepad1.dpadUpWasPressed()) {
+            scoopyServo.setPosition(scoopyServo.getPosition()+.05);
+        }
+        if (gamepad1.dpadDownWasPressed()) {
+            scoopyServo.setPosition(scoopyServo.getPosition()-.05);
+        }
+
+        telemetry.addData("position", scoopyServo.getPosition());
         if (gamepad1.rightTriggerWasPressed()) {
             if (scoopyDown) {
                 moveUp();

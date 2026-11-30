@@ -10,17 +10,15 @@ import com.pedropathing.follower.Follower;
 import com.pedropathing.follower.ManualDrive;
 import com.pedropathing.ivy.Command;
 import com.pedropathing.math.Pose;
+import com.pedropathing.math.Vector2D;
 import com.pedropathing.paths.Path;
+import com.qualcomm.robotcore.util.ElapsedTime;
 
-import org.firstinspires.ftc.robotcore.external.Const;
-import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 import org.firstinspires.ftc.teamcode.Constants.Quadrant;
 import org.firstinspires.ftc.teamcode.Constants.Alliance;
-import org.firstinspires.ftc.teamcode.Constants.Station;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Arrays;
@@ -28,20 +26,43 @@ import java.util.Arrays;
 public class Driver extends Subsystem {
     private final Follower follower;
     private double headingOffset = 0;
-    public double speedScale;
-    public double maxSpeed = 1;
+
+    private static final double SLOW_SCALE = 0.3;
+    private static final double DEADZONE = 0.05;
+    public double speedScale = 1;
+
+    private double headingKp = 1.2;
+    private double headingKd = 0.05;
+    private double lastHeadingError = 0.0;
+    private ElapsedTime headingTimer = new ElapsedTime();
+    private boolean wasAutoAiming = false;
 
     public Alliance alliance;
     public static Pose blueScoringShoot = new Pose(88, 130, Math.toRadians(90));
     public static Pose blueAudienceShoot = new Pose(82, 9.625, Math.toRadians(270));
     public static Pose redScoringShoot = new Pose(62, 130, Math.toRadians(90));
     public static Pose redAudienceShoot = new Pose(56, 9.625, Math.toRadians(270));
+    public static Vector2D redAudienceTarget = Vector2D.cartesian(57.5, 58.5);
+    public static Vector2D blueAudienceTarget = Vector2D.cartesian(85, 58.5);
+    public static Vector2D redScoringTarget = Vector2D.cartesian(57.5, 83);
+    public static Vector2D blueScoringTarget = Vector2D.cartesian(85, 83);
+
     Map<Quadrant, Pose> ShootPose = Map.of(
-        Quadrant.BLUE_SCORING, blueScoringShoot,
-        Quadrant.BLUE_AUDIENCE, blueAudienceShoot,
-        Quadrant.RED_SCORING, redScoringShoot,
-        Quadrant.RED_AUDIENCE, redAudienceShoot
+            Quadrant.BLUE_SCORING, blueScoringShoot,
+            Quadrant.BLUE_AUDIENCE, blueAudienceShoot,
+            Quadrant.RED_SCORING, redScoringShoot,
+            Quadrant.RED_AUDIENCE, redAudienceShoot
     );
+    Map<Quadrant, Vector2D> quadToTarget = Map.of(
+            Quadrant.BLUE_SCORING, blueScoringTarget,
+            Quadrant.RED_SCORING, redScoringTarget,
+            Quadrant.BLUE_AUDIENCE, blueAudienceTarget,
+            Quadrant.RED_AUDIENCE, redAudienceTarget
+    );
+
+    private static double dz(double v) {
+        return Math.abs(v) < DEADZONE ? 0 : v;
+    }
 
     public Driver(RobotContext ctx) {
         super(ctx);
@@ -62,7 +83,6 @@ public class Driver extends Subsystem {
                 - (targetRelativePose.strafeInches * Math.cos(startHeading));
 
         return new Pose(targetX, targetY, targetHeading);
-
     }
 
     public Path relativePath(RelativePose... targetRelativePoses) {
@@ -77,12 +97,12 @@ public class Driver extends Subsystem {
         poses.add(currentPose);
 
         // 2. Convert every RelativePose into a field-centric Pose
-        // (Note: All offsets are measured relative to the starting currentPose)
+        // (All offsets are measured relative to the starting currentPose)
         for (RelativePose rel : targetRelativePoses) {
             poses.add(relativePose(currentPose, rel));
         }
 
-        // 3. Get the very last pose to set up linear heading interpolation
+        // 3. Last pose sets up linear heading interpolation
         Pose finalPose = poses.get(poses.size() - 1);
 
         // 4. Convert the List<Pose> to Pose[] for Paths.curve(...)
@@ -109,24 +129,21 @@ public class Driver extends Subsystem {
         }
         return Paths.curve(poses.toArray(new Pose[0])).linear(currentPose, finalPose);
     }
+
     public Quadrant getQuadrant() {
         Pose pose = follower.pose();
-        if(pose.x() > 70.75) {
-            //blue
-            if(pose.y() > 70.75) {
-                //scoring
+        if (pose.x() > 70.75) {
+            // blue
+            if (pose.y() > 70.75) {
                 return Quadrant.BLUE_SCORING;
             } else {
-                //audience
                 return Quadrant.BLUE_AUDIENCE;
             }
         } else {
-            //red
-            if(pose.y() > 70.75) {
-                //scoring
+            // red
+            if (pose.y() > 70.75) {
                 return Quadrant.RED_SCORING;
             } else {
-                //audience
                 return Quadrant.RED_AUDIENCE;
             }
         }
@@ -134,7 +151,7 @@ public class Driver extends Subsystem {
 
     public Quadrant getAllianceQuadrant() {
         Pose pose = follower.pose();
-        if(pose.y() >= 70.75) {
+        if (pose.y() >= 70.75) {
             if (alliance == Alliance.BLUE) {
                 return Quadrant.BLUE_SCORING;
             } else {
@@ -157,6 +174,7 @@ public class Driver extends Subsystem {
         Path shootPath = line(currentPose, targetPose).linear(currentPose, targetPose);
         follower.follow(shootPath);
     }
+
     // Accepts 1, 2, 3, or any number of RelativePoses in a single call!
     public Command driveRelative(RelativePose... targetRelativePoses) {
         return lazy(() -> follow(follower, relativePath(targetRelativePoses)));
@@ -167,20 +185,58 @@ public class Driver extends Subsystem {
         return lazy(() -> follow(follower, pathTo(poses)));
     }
 
-
     public void drive() {
-        telemetry.addData("alliance from driver", alliance);
-        // Yaw reset: treat the robot's current facing as "forward"
+        drive(false);
+    }
+
+    public void drive(boolean autoAim) {
+        Pose currentPose = follower.pose();
+
+        // Yaw reset: treat the robot's current facing as "forward" (only affects translation stick)
         if (gamepad1.rightStickButtonWasReleased()) {
-            headingOffset = follower.pose().heading();
+            headingOffset = currentPose.heading();
         }
-        speedScale = gamepad1.left_bumper ? Math.floor(maxSpeed / 3) : maxSpeed;
+        speedScale = gamepad1.left_bumper ? SLOW_SCALE : 1;
+
+        double turnPower;
+        if (autoAim) {
+            Vector2D target = quadToTarget.get(getAllianceQuadrant());
+            double targetX = target.x();
+            double targetY = target.y();
+
+            // Angle from robot to target, rotated 180 degrees (+ Math.PI) so the BACK faces the target
+            double targetHeading = Math.atan2(targetY - currentPose.y(), targetX - currentPose.x()) + Math.PI;
+
+            double headingError = org.firstinspires.ftc.robotcore.external.navigation.AngleUnit.normalizeRadians(
+                    targetHeading - currentPose.heading()
+            );
+
+            // Reset derivative state on the first loop autoAim turns on to avoid a sudden spike
+            if (!wasAutoAiming) {
+                lastHeadingError = headingError;
+                headingTimer.reset();
+            }
+
+            double dt = Math.max(headingTimer.seconds(), 1e-4);
+            headingTimer.reset();
+            double errorRate = (headingError - lastHeadingError) / dt;
+            lastHeadingError = headingError;
+
+            turnPower = com.qualcomm.robotcore.util.Range.clip(
+                    (headingError * headingKp) + (errorRate * headingKd),
+                    -1.0,
+                    1.0
+            );
+        } else {
+            turnPower = -dz(gamepad1.right_stick_x) * speedScale;
+        }
+        wasAutoAiming = autoAim;
 
         DrivePowers powers = ManualDrive.fieldCentric(
-                -gamepad1.left_stick_y * speedScale,
-                -gamepad1.left_stick_x * speedScale,
-                -gamepad1.right_stick_x * speedScale,
-                follower.pose().heading() - headingOffset
+                -dz(gamepad1.left_stick_y) * speedScale,
+                -dz(gamepad1.left_stick_x) * speedScale,
+                turnPower,
+                currentPose.heading() - headingOffset
         );
 
         ManualDrive.driveOrHold(follower, powers);
@@ -215,5 +271,4 @@ public class Driver extends Subsystem {
     public Follower getFollower() {
         return follower;
     }
-
 }

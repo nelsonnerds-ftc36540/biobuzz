@@ -44,7 +44,7 @@ public class UberNerdTele extends OpMode {
         outtake = new Outtake(ctx);
         transfer = new Transfer(ctx);
         limelight = new LimelightController(ctx);
-        shootController = new ShootController(telemetry, driver, outtake, limelight, transfer, intake);
+        shootController = new ShootController(telemetry, driver, outtake, limelight, transfer, intake, gamepad1);
 //        alliance = OpModeStorage.storedAlliance;
 
     }
@@ -57,18 +57,18 @@ public class UberNerdTele extends OpMode {
             if(gamepad1.b) {
                 alliance = Alliance.BLUE;
             }
-            if(gamepad1.dpadUpWasPressed() && driver.maxSpeed < 1) {
-                driver.maxSpeed += 0.1;
-            }
-            if(gamepad1.dpadDownWasPressed() && driver.maxSpeed > 0.1) {
-                driver.maxSpeed -= 0.1;
-            }
+//            if(gamepad1.dpadUpWasPressed() && driver.maxSpeed < 1) {
+//                driver.maxSpeed += 0.1;
+//            }
+//            if(gamepad1.dpadDownWasPressed() && driver.maxSpeed > 0.1) {
+//                driver.maxSpeed -= 0.1;
+//            }
             telemetry.addLine("Select Alliance!");
             telemetry.addLine("A for Red, B for Blue.");
             telemetry.addData("Alliance", alliance);
             telemetry.addLine("Select Speed!");
             telemetry.addLine("DPad Up and Down for Speed.");
-            telemetry.addData("Speed", driver.maxSpeed);
+//            telemetry.addData("Speed", driver.maxSpeed);
         }
     }
 
@@ -89,7 +89,7 @@ public class UberNerdTele extends OpMode {
                 driver.drive();
                 intake.run();
                 transfer.run();
-                if (gamepad1.leftTriggerWasPressed()) {
+                if (gamepad1.leftStickButtonWasPressed()) {
                     outtakerunning = !outtakerunning;
                 }
                 if (outtakerunning) {
@@ -97,7 +97,7 @@ public class UberNerdTele extends OpMode {
                 }
                 scoopy.run();
                 if (gamepad1.right_trigger_pressed && gamepad1.left_trigger_pressed) {
-                    shootController.startShootSequence(gamepad1.right_trigger_pressed);
+                    shootController.startShootSequence(gamepad1.y);
                     state = State.SHOOT;
                 }
                 break;
@@ -107,7 +107,7 @@ public class UberNerdTele extends OpMode {
                     state = State.DRIVE;
                     outtake.spinUp(0);
                 }
-                if (gamepad1.a) {
+                if (gamepad1.b) {
                     state = State.DRIVE;
                     outtake.spinUp(0);
                 }

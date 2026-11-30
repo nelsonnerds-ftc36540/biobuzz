@@ -1,4 +1,5 @@
 package org.firstinspires.ftc.teamcode;
+import com.qualcomm.robotcore.hardware.Gamepad;
 import com.qualcomm.robotcore.util.ElapsedTime;
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 public class ShootController {
@@ -9,11 +10,11 @@ public class ShootController {
     Telemetry telemetry;
     Transfer transfer;
     Intake intake;
+    Gamepad gamepad1;
 
     enum ShootState {
         INACTIVE,
-        SEARCHING,
-        ALIGNING,
+        LOCKING,
         FEED_BALLS,
         COOL_DOWN,
     }
@@ -32,13 +33,14 @@ public class ShootController {
     private boolean movingForNectar = false;
 
     private Constants.Quadrant quadrant = null;
-    public ShootController(Telemetry telemetry, Driver driver, Outtake outtake, LimelightController limelight, Transfer transfer, Intake intake) {
+    public ShootController(Telemetry telemetry, Driver driver, Outtake outtake, LimelightController limelight, Transfer transfer, Intake intake, Gamepad gamepad1) {
         this.driver = driver;
         this.outtake = outtake;
         this.limelight = limelight;
         this.telemetry = telemetry;
         this.transfer = transfer;
         this.intake = intake;
+        this.gamepad1 = gamepad1;
     }
 
     public void startShootSequence(boolean nectar){
@@ -46,7 +48,7 @@ public class ShootController {
         quadrant = driver.getAllianceQuadrant();
         pathStarted = false;
         limelight.lookAtHive();
-        setState(ShootState.ALIGNING);
+        setState(ShootState.LOCKING);
     }
 
     public void update() {
@@ -55,33 +57,16 @@ public class ShootController {
         switch (state) {
             case INACTIVE:
                 break;
-            case SEARCHING:
-                if (stateTimer.seconds() >= pivotSettleTime) {
-                    telemetry.addData("quadrant", quadrant);
-                    if (limelight.hasTarget(quadrant)) {
-                        setState(ShootState.FEED_BALLS);
-                    }
-                }
-                driver.drive();
-                break;
-            case ALIGNING:
-                if (!pathStarted) {
-                    driver.toNearestShootPos();
-                    pathStarted = true;
-                }
-                driver.update(); // follower.update() + telemetry
-                if (!driver.getFollower().following()) {
-                    if (!movingForNectar && isNectar) {
-                        driver.driveRelative(new RelativePose(0, 17.5, 0));
-                        movingForNectar = true;
-                    } else {
-                        setState(ShootState.SEARCHING);
-                        movingForNectar = false;
-                        pathStarted = false;
-                    }
+            case LOCKING:
+                driver.drive(true);
+                if (gamepad1.aWasReleased()) {
+                    setState(ShootState.FEED_BALLS);
                 }
                 break;
             case FEED_BALLS:
+                driver.drive(true);
+
+                // TODO: scale targetVelocity based on distance from hive AND maybe which ball
                 double targetVelocity = isNectar ?  outtake.nectarVel : outtake.pollenVel;
                 outtake.spinUp(targetVelocity);
                 if (outtake.isSpunUp(targetVelocity)) {
