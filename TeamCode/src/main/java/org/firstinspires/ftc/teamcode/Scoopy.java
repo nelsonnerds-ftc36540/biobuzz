@@ -21,17 +21,8 @@ public class Scoopy extends Subsystem {
         scoopyServo.setPosition(scoopyDownPos);
     }
     public void run(){
-
-        // CALIBRATION
-        if (gamepad1.dpadUpWasPressed()) {
-            scoopyServo.setPosition(scoopyServo.getPosition()+.05);
-        }
-        if (gamepad1.dpadDownWasPressed()) {
-            scoopyServo.setPosition(scoopyServo.getPosition()-.05);
-        }
-
-        telemetry.addData("position", scoopyServo.getPosition());
-        if (gamepad1.rightBumperWasPressed()) {
+        // Left bumper: toggle up/down
+        if (gamepad1.leftBumperWasPressed()) {
             if (scoopyDown) {
                 moveUp();
                 scoopyDown = false;
@@ -40,7 +31,6 @@ public class Scoopy extends Subsystem {
                 scoopyDown = true;
             }
         }
-        telemetry.addData("Servo Position", scoopyServo.getPosition());
         telemetry.addData("Scoopy Position", scoopyDown ? "Down" : "Up");
     }
     public Command raiseScoopy() {

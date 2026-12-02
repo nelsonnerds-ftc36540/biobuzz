@@ -5,6 +5,8 @@ import com.pedropathing.math.Pose;
 import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
+import com.qualcomm.robotcore.util.ElapsedTime;
+
 import org.firstinspires.ftc.teamcode.Constants.Alliance;
 
 import java.util.List;
@@ -23,15 +25,14 @@ public class UberNerdTele extends OpMode {
     private ShootController shootController;
     private Constants.Alliance alliance;
 
-     enum State {
+    ElapsedTime purgeTimer = new ElapsedTime();
+
+    public enum State {
         DRIVE,
         SHOOT
     }
 
-    State state = State.DRIVE;
-
-    private boolean outtakerunning  = false;
-
+    public static State state = State.DRIVE;
 
     @Override
     public void init() {
@@ -58,18 +59,9 @@ public class UberNerdTele extends OpMode {
         if (gamepad1.bWasPressed())  alliance = Alliance.BLUE;
         driver.alliance = alliance;
 
-//            if(gamepad1.dpadUpWasPressed() && driver.maxSpeed < 1) {
-//                driver.maxSpeed += 0.1;
-//            }
-//            if(gamepad1.dpadDownWasPressed() && driver.maxSpeed > 0.1) {
-//                driver.maxSpeed -= 0.1;
-//            }
         telemetry.addLine("Select Alliance!");
-        telemetry.addLine("A for Red, B for Blue.");
+        telemetry.addLine("A (Cross) for Red, B (Circle) for Blue.");
         telemetry.addData("Alliance", alliance == null ? "NOT SET!" : alliance);
-//            telemetry.addLine("Select Speed!");
-//            telemetry.addLine("DPad Up and Down for Speed.");
-//            telemetry.addData("Speed", driver.maxSpeed);
     }
 
     @Override
@@ -83,36 +75,42 @@ public class UberNerdTele extends OpMode {
 //        }
         driver.setInitialPose();
     }
+
+    public void purge() {
+        if (gamepad1.dpadDownWasPressed()) {
+            purgeTimer.reset();
+            intake.start(-1);
+            transfer.start(-1);
+        }
+        if (purgeTimer.seconds() <= 1) {
+            intake.stop();
+            transfer.stop();
+        }
+    }
+
     @Override
     public void loop() {
         telemetry.addData("Current State", state);
+
+        // These work in both states
+        scoopy.run();   // left bumper: toggle scoopy
+        intake.run();   // left trigger: toggle intake
+
         switch (state) {
             case DRIVE:
                 driver.drive();
-                intake.run();
-                transfer.run();
-                if (gamepad1.leftStickButtonWasPressed()) {
-                    outtakerunning = !outtakerunning;
-                }
-                if (outtakerunning) {
-                    outtake.run();
-                }
-                scoopy.run();
-                if (gamepad1.right_trigger_pressed && gamepad1.left_trigger_pressed) {
-                    shootController.startShootSequence(gamepad1.y);
+                purge();
+                // right trigger: enter LOCKING (auto-aim + flywheel on)
+                if (gamepad1.rightTriggerWasPressed()) {
+                    shootController.startShootSequence(gamepad1.y); // hold Triangle for nectar
                     state = State.SHOOT;
                 }
                 break;
             case SHOOT:
                 shootController.update();
-                if (shootController.state == ShootController.ShootState.INACTIVE) {
-                    state = State.DRIVE;
-                    outtake.spinUp(0);
-                }
-                if (gamepad1.b) {
+                // right trigger again: exit LOCKING (flywheel + transfer off)
+                if (gamepad1.rightTriggerWasPressed()) {
                     shootController.abort();
-                    state = State.DRIVE;
-                    outtake.spinUp(0);
                 }
                 break;
         }

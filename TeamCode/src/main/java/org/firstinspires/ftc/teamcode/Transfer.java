@@ -12,9 +12,12 @@ public class Transfer extends Subsystem{
         super(ctx);
         transfer = ctx.hardwareMap.get(DcMotor.class, "transfer");
     }
+    public void start(double speed){
+        transfer.setPower(speed);
 
+    }
     public void start(){
-        transfer.setPower(transferSpeed);
+        start(transferSpeed);
     }
     public void stop(){
         transfer.setPower(0);

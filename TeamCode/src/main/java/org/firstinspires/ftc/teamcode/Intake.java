@@ -14,16 +14,20 @@ public class Intake extends Subsystem{
         intake = ctx.hardwareMap.get(DcMotor.class, "intake");
         intake.setDirection(DcMotor.Direction.REVERSE);
     }
-    public void start(){
+    public void start(double speed) {
         intake.setPower(intakeSpeed);
         intaking = true;
+    }
+    public void start(){
+        start(intakeSpeed);
     }
     public void stop(){
         intake.setPower(0);
         intaking = false;
     }
     public void run() {
-        if (gamepad1.aWasPressed()) {
+        // Left trigger: toggle intake
+        if (gamepad1.leftTriggerWasPressed()) {
             if (intaking) {
                 stop();
             } else {
@@ -35,4 +39,3 @@ public class Intake extends Subsystem{
     public Command startIntake() { return Commands.instant(this::start); }
     public Command stopIntake() { return Commands.instant(this::stop); }
 }
-

@@ -112,7 +112,7 @@ go to p
                 .then(outtake.shoot(Station.B))
                 .then(driver.driveToPose(sF2))
                 .then(gatherPollen())
-//                .then(driver.driveToPose(sF3))
+                .then(driver.driveToPose(sF3))
                 .then(outtake.shoot(Station.F3));
     }
 
@@ -207,11 +207,11 @@ go to p
         if (onlyPartB) {
             schedule(waitForTip().then(Commands.conditional(
                 () -> limelight.hasTarget(driver.getQuadrant()),
-                partB.until(() -> timer.seconds() >= 25).then(park),
+                partB.until(() -> timer.seconds() >= 27).then(park),
                 park
             )));
         } else {
-            schedule(partA.then(partB.then(park)));
+            schedule((partA.then(partB.then(park))).until(() -> timer.seconds() >= 27).then(park));
         }
     }
 
@@ -228,7 +228,6 @@ go to p
             lastTelem = System.currentTimeMillis();
         }
         Scheduler.execute();
-
     }
 
     @Override

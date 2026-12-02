@@ -188,17 +188,6 @@ public class Driver extends Subsystem {
     }
 
     public void drive(boolean autoAim) {
-        // Relocalize (Back, not Start: Start is used for gamepad registration).
-        // Done BEFORE driveOrHold, and re-holds at the new pose so the follower
-        // doesn't chase its old hold target across the field.
-        if (gamepad1.backWasPressed()) {
-            Pose cornerPose = new Pose(10.5, 10.5, Math.toRadians(90));
-            follower.setPose(cornerPose);
-            follower.update();
-            follower.hold(cornerPose);
-            updateTelemetry();
-            return;
-        }
         follower.update();
         Pose currentPose = follower.pose();
 
@@ -206,7 +195,7 @@ public class Driver extends Subsystem {
         if (gamepad1.rightStickButtonWasReleased()) {
             resetYaw();
         }
-        speedScale = gamepad1.left_bumper ? SLOW_SCALE : 1;
+        speedScale = gamepad1.right_bumper ? SLOW_SCALE : 1;
 
         double turnPower;
 

@@ -22,8 +22,6 @@ public class ShootController {
     ShootState state = ShootState.INACTIVE;
 
     private final ElapsedTime stateTimer = new ElapsedTime();
-    private final ElapsedTime shotTimer = new ElapsedTime();
-    private boolean feeding = false;
     private static final double pivotSettleTime = 0.3;
     private static final double transferTime = 3;
     public int shotNum = 0;
@@ -43,6 +41,7 @@ public class ShootController {
         this.gamepad1 = gamepad1;
     }
 
+    // Enter LOCKING: auto-aim + flywheel on. Intake is controlled separately (left trigger).
     public void startShootSequence(boolean nectar){
         isNectar = nectar;
         quadrant = driver.getAllianceQuadrant();
@@ -51,11 +50,12 @@ public class ShootController {
         setState(ShootState.LOCKING);
     }
 
+    // Exit from any state: stop transfer and flywheel.
     public void abort() {
         transfer.stop();
-        intake.stop();
-        feeding = false;
+        outtake.spinUp(0);
         setState(ShootState.INACTIVE);
+        UberNerdTele.state = UberNerdTele.State.DRIVE;
     }
 
     public void update() {
@@ -64,34 +64,36 @@ public class ShootController {
         switch (state) {
             case INACTIVE:
                 break;
-            case LOCKING:
-                driver.drive(true);
-                if (gamepad1.aWasReleased()) {
-                    setState(ShootState.FEED_BALLS);
-                }
-                break;
-            case FEED_BALLS:
+
+            case LOCKING: {
                 driver.drive(true);
 
                 // TODO: scale targetVelocity based on distance from hive AND maybe which ball
-                double targetVelocity = isNectar ?  outtake.nectarVel : outtake.pollenVel;
+                double targetVelocity = isNectar ? outtake.nectarVel : outtake.pollenVel;
                 outtake.spinUp(targetVelocity);
-                if (outtake.isSpunUp(targetVelocity)) {
-                    transfer.start();
-                    intake.start();
-                    if (!feeding) {
-                        feeding = true;
-                        shotTimer.reset();
-                    }
-                    if(shotTimer.seconds() > transferTime) {
-                        transfer.stop();
-                        intake.stop();
-                        feeding = false;
-                        setState(ShootState.INACTIVE);
-                        break;
-                    }
+
+                boolean ready = outtake.isSpunUp(targetVelocity);
+                telemetry.addData("Flywheel Ready", ready);
+
+                // Cross (PS4 "X"): feed, only once the flywheel is at speed.
+                // Use gamepad1.xWasPressed() for Square instead.
+                boolean feedPressed = gamepad1.aWasPressed();
+                if (feedPressed && ready) {
+                    setState(ShootState.FEED_BALLS);
                 }
                 break;
+            }
+
+            case FEED_BALLS:
+                driver.drive(true);
+
+                // Transfer only. Flywheel keeps spinning at the speed set in LOCKING.
+                transfer.start();
+                if (stateTimer.seconds() > transferTime) {
+                    abort();
+                }
+                break;
+
             default:
                 break;
         }
