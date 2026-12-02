@@ -27,8 +27,7 @@ public class Driver extends Subsystem {
     private final Follower follower;
     private double headingOffset = 0;
 
-    private static final double SLOW_SCALE = 0.3;
-    private static final double DEADZONE = 0.05;
+    private static final double SLOW_SCALE = 0.4;
     public double speedScale = 1;
 
     private double headingKp = 1.2;
@@ -60,13 +59,12 @@ public class Driver extends Subsystem {
             Quadrant.RED_AUDIENCE, redAudienceTarget
     );
 
-    private static double dz(double v) {
-        return Math.abs(v) < DEADZONE ? 0 : v;
-    }
-
     public Driver(RobotContext ctx) {
         super(ctx);
         this.follower = Constants.create(hardwareMap);
+        Pose currentPose = OpModeStorage.autonomousEndPose == null ? follower.pose() : OpModeStorage.autonomousEndPose;
+        // adjust pose offset depending on driver's field side.
+        headingOffset = alliance == Alliance.BLUE ? 90 : 270;
     }
 
     public Pose relativePose(Pose currentPose, RelativePose targetRelativePose) {
@@ -190,15 +188,28 @@ public class Driver extends Subsystem {
     }
 
     public void drive(boolean autoAim) {
+        // Relocalize (Back, not Start: Start is used for gamepad registration).
+        // Done BEFORE driveOrHold, and re-holds at the new pose so the follower
+        // doesn't chase its old hold target across the field.
+        if (gamepad1.backWasPressed()) {
+            Pose cornerPose = new Pose(10.5, 10.5, Math.toRadians(90));
+            follower.setPose(cornerPose);
+            follower.update();
+            follower.hold(cornerPose);
+            updateTelemetry();
+            return;
+        }
+        follower.update();
         Pose currentPose = follower.pose();
 
         // Yaw reset: treat the robot's current facing as "forward" (only affects translation stick)
         if (gamepad1.rightStickButtonWasReleased()) {
-            headingOffset = currentPose.heading();
+            resetYaw();
         }
         speedScale = gamepad1.left_bumper ? SLOW_SCALE : 1;
 
         double turnPower;
+
         if (autoAim) {
             Vector2D target = quadToTarget.get(getAllianceQuadrant());
             double targetX = target.x();
@@ -228,32 +239,34 @@ public class Driver extends Subsystem {
                     1.0
             );
         } else {
-            turnPower = -dz(gamepad1.right_stick_x) * speedScale;
+            turnPower = -gamepad1.right_stick_x * speedScale;
         }
         wasAutoAiming = autoAim;
 
         DrivePowers powers = ManualDrive.fieldCentric(
-                -dz(gamepad1.left_stick_y) * speedScale,
-                -dz(gamepad1.left_stick_x) * speedScale,
+                -gamepad1.left_stick_y * speedScale,
+                -gamepad1.left_stick_x * speedScale,
                 turnPower,
                 currentPose.heading() - headingOffset
         );
 
         ManualDrive.driveOrHold(follower, powers);
 
-        // Relocalize button
-        if (gamepad1.startWasPressed()) {
-            Pose cornerPose = new Pose(10.5, 10.5, Math.toRadians(90));
-            follower.setPose(cornerPose);
-        }
-
-        follower.update();
         updateTelemetry();
+
+        // Debug: watch these on the first few loops
+        telemetry.addData("follower manual / idle", follower.manual() + " / " + follower.idle());
+        telemetry.addData("vel", follower.velocity().toVector2D().magnitude());
     }
 
     public void update() {
         follower.update();
         updateTelemetry();
+    }
+
+    public void resetYaw () {
+        Pose currentPose = follower.pose();
+        headingOffset = currentPose.heading();
     }
 
     private void updateTelemetry() {

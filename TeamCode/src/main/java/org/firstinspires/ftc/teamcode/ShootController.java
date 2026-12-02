@@ -51,6 +51,13 @@ public class ShootController {
         setState(ShootState.LOCKING);
     }
 
+    public void abort() {
+        transfer.stop();
+        intake.stop();
+        feeding = false;
+        setState(ShootState.INACTIVE);
+    }
+
     public void update() {
         telemetry.addData("Current ShootController State", state);
 

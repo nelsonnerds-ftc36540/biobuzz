@@ -14,7 +14,7 @@ import com.qualcomm.robotcore.hardware.Servo;
 public class Outtake extends Subsystem {
 
     private final DcMotorEx outtakeMotor;
-    public final double pollenVel = 600; // ticks per second
+    public final double pollenVel = 650; // ticks per second
     public final double nectarVel = 650;
     private double curTargetVel = pollenVel;
     public double curVel;
@@ -87,26 +87,38 @@ public class Outtake extends Subsystem {
         spinUp(0);
     }
 
-    public Command shoot(Constants.Station station) {
-        double targetVelocity;
-        if (station == Constants.Station.A || station == Constants.Station.B ) { targetVelocity = 500; }
-        else if (station == Constants.Station.F3) { targetVelocity = 500; }
-        else if (station == Constants.Station.C) { targetVelocity = 600; }
-        else { targetVelocity = 500; }
+    public double velocityFor(Constants.Station station) {
+        return station == Constants.Station.C ? 660 : 620;
+//        return station == Constants.Station.C ? 650 : 600;
+    }
 
-        // waits up to 2s, but ends early as soon as the flywheel is at speed
+    public Command spinUpNow(double vel) {
+        return Commands.instant(() -> spinUp(vel));
+    }
+
+    public void halt() { stop(); }
+
+    public Command shoot(Constants.Station station) {
+        double targetVelocity = velocityFor(station);
+
         Command waitForSpeed = Commands.waitMs(5000).until(() -> isSpunUp(targetVelocity));
 
         Command feed = Commands.instant(() -> { transfer.start(); intake.start(); })
                 .then(Commands.waitMs(3000))
-                .then(Commands.instant(() -> transfer.stop()));
+                .then(transfer.stopNow())
+                .then(intake.stopIntake());
 
         return Commands.instant(() -> spinUp(targetVelocity))
                 .then(waitForSpeed)
+                .then(Commands.waitMs(300))
                 .then(Commands.conditional(
                         () -> isSpunUp(targetVelocity),
                         feed,
-                        Commands.instant(() -> {})))
-                .then(Commands.instant(this::stop));
+                        Commands.instant(() -> {})));
+        // no stop() at the end anymore
+    }
+
+    public Command stopNow() {
+        return Commands.instant(this::stop);
     }
 }

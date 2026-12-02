@@ -30,6 +30,9 @@ public class UberNerdTele extends OpMode {
 
     State state = State.DRIVE;
 
+    private boolean outtakerunning  = false;
+
+
     @Override
     public void init() {
         List<LynxModule> hubs = hardwareMap.getAll(LynxModule.class);
@@ -50,37 +53,36 @@ public class UberNerdTele extends OpMode {
     }
 
     public void init_loop() {
-        if(alliance == null) {
-            if(gamepad1.a) {
-                alliance = Alliance.RED;
-            }
-            if(gamepad1.b) {
-                alliance = Alliance.BLUE;
-            }
+
+        if (gamepad1.aWasPressed())  alliance = Alliance.RED;
+        if (gamepad1.bWasPressed())  alliance = Alliance.BLUE;
+        driver.alliance = alliance;
+
 //            if(gamepad1.dpadUpWasPressed() && driver.maxSpeed < 1) {
 //                driver.maxSpeed += 0.1;
 //            }
 //            if(gamepad1.dpadDownWasPressed() && driver.maxSpeed > 0.1) {
 //                driver.maxSpeed -= 0.1;
 //            }
-            telemetry.addLine("Select Alliance!");
-            telemetry.addLine("A for Red, B for Blue.");
-            telemetry.addData("Alliance", alliance);
-            telemetry.addLine("Select Speed!");
-            telemetry.addLine("DPad Up and Down for Speed.");
+        telemetry.addLine("Select Alliance!");
+        telemetry.addLine("A for Red, B for Blue.");
+        telemetry.addData("Alliance", alliance == null ? "NOT SET!" : alliance);
+//            telemetry.addLine("Select Speed!");
+//            telemetry.addLine("DPad Up and Down for Speed.");
 //            telemetry.addData("Speed", driver.maxSpeed);
-        }
     }
 
     @Override
     public void start(){
+        if (alliance == null) {
+            alliance = Alliance.RED; // just a default if init didn't work
+        }
         driver.alliance = alliance;
 //        if (OpModeStorage.autonomousEndPose == null) {
         OpModeStorage.autonomousEndPose = Constants.Station.A.forAlliance(alliance);
 //        }
         driver.setInitialPose();
     }
-    private boolean outtakerunning  = false;
     @Override
     public void loop() {
         telemetry.addData("Current State", state);
@@ -108,6 +110,7 @@ public class UberNerdTele extends OpMode {
                     outtake.spinUp(0);
                 }
                 if (gamepad1.b) {
+                    shootController.abort();
                     state = State.DRIVE;
                     outtake.spinUp(0);
                 }

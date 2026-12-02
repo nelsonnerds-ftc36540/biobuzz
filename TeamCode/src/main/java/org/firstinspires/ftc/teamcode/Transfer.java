@@ -1,10 +1,12 @@
 package org.firstinspires.ftc.teamcode;
 
+import com.pedropathing.ivy.Command;
+import com.pedropathing.ivy.commands.Commands;
 import com.qualcomm.robotcore.hardware.DcMotor;
 
 public class Transfer extends Subsystem{
     private final DcMotor transfer;
-    private double transferSpeed = 0.7;
+    private double transferSpeed = 0.9;
     private boolean spinning = false;
     public Transfer(RobotContext ctx) {
         super(ctx);
@@ -27,5 +29,9 @@ public class Transfer extends Subsystem{
                 spinning = true;
             }
         }
+    }
+
+    public Command stopNow() {
+        return Commands.instant(this::stop);
     }
 }

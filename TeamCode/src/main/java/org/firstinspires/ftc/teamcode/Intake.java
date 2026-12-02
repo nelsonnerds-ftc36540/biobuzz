@@ -16,18 +16,18 @@ public class Intake extends Subsystem{
     }
     public void start(){
         intake.setPower(intakeSpeed);
+        intaking = true;
     }
     public void stop(){
         intake.setPower(0);
+        intaking = false;
     }
     public void run() {
         if (gamepad1.aWasPressed()) {
             if (intaking) {
                 stop();
-                intaking = false;
             } else {
                 start();
-                intaking = true;
             }
         }
         telemetry.addData("Intake Active", intaking);

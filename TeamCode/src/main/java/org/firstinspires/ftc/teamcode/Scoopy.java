@@ -6,8 +6,8 @@ import com.qualcomm.robotcore.hardware.Servo;
 
 public class Scoopy extends Subsystem {
     private final Servo scoopyServo;
-    private final double scoopyUpPos = 0.950;
-    private final double scoopyDownPos = 0.509;
+    private final double scoopyUpPos = 1;
+    private final double scoopyDownPos = 0.525;
     private boolean scoopyDown = false;
     public Scoopy(RobotContext ctx){
         super(ctx);
@@ -31,7 +31,7 @@ public class Scoopy extends Subsystem {
         }
 
         telemetry.addData("position", scoopyServo.getPosition());
-        if (gamepad1.rightTriggerWasPressed()) {
+        if (gamepad1.rightBumperWasPressed()) {
             if (scoopyDown) {
                 moveUp();
                 scoopyDown = false;

@@ -33,8 +33,6 @@ public class UberNerdAuto extends OpMode {
     private Alliance alliance = Alliance.BLUE;
     private ParkingSpot parkingSpot = ParkingSpot.CORNER;
 
-
-    private final Pose point4Control1 = poseFactory.of(13.6221, 82.4561, 0);
     private long lastTelem = 0;
     private boolean onlyPartB = false;
     private final ElapsedTime timer = new ElapsedTime();
@@ -46,7 +44,9 @@ public class UberNerdAuto extends OpMode {
     private Pose sF1;
     private Pose sF2;
     private Pose sF3;
-    private Pose sP;
+    private Pose sP1;
+    private Pose sP2;
+    private Pose parkingPose;
 
 /*
 shoot from A
@@ -85,29 +85,34 @@ go to p
     public Command gatherPollen() {
         return (intake.startIntake().with(scoopy.lowerScoopy()))
                 .then(Commands.waitMs(1000))
-                .then(driver.driveRelative(new RelativePose(4.5, 0, 0)))
+                .then(driver.driveRelative(new RelativePose(0, 6, 0)))
                 .then(Commands.waitMs(2000))
-                .then(driver.driveRelative(new RelativePose(-4.5, 0, 0)))
+                .then(driver.driveRelative(new RelativePose(6, -6, 0)))
                 .then(scoopy.raiseScoopy().with(intake.stopIntake()));
     }
+
     public Command autoRoutinePartA() {
+        // Branch taken only when the limelight has a target: shoot from C, then collect F1.
+        Command shootCAndCollect = outtake.shoot(Station.C)
+                .then(driver.driveToPose(sF1))
+                .then(gatherPollen())
+                .unless(() -> !limelight.hasTarget(driver.getAllianceQuadrant()));
+
         return outtake.shoot(Station.A)
-                .then(driver.driveToPose(sG))
-                .with(intake.startIntake())
+                .then(driver.driveToPose(sF1, sG).with(intake.startIntake()))
                 .then(Commands.waitMs(500))
-                .then(driver.driveToPose(sC))
-                .then(Commands.conditional(() -> limelight.hasTarget(driver.getAllianceQuadrant()),
-                        outtake.shoot(Station.C)
-                                .then(driver.driveToPose(sF1))
-                                .then(gatherPollen()),
-                        driver.driveToPose(sC)));
+                // flywheel is already at 600 from A; get it to C's speed while driving
+                .then(driver.driveToPose(sC).with(outtake.spinUpNow(outtake.velocityFor(Station.C))))
+                .then(shootCAndCollect)
+                .then(driver.driveToPose(sP2, sB));
     }
+
     public Command autoRoutinePartB() {
         return driver.driveToPose(sB)
                 .then(outtake.shoot(Station.B))
                 .then(driver.driveToPose(sF2))
                 .then(gatherPollen())
-                .then(driver.driveToPose(sF3))
+//                .then(driver.driveToPose(sF3))
                 .then(outtake.shoot(Station.F3));
     }
 
@@ -179,27 +184,33 @@ go to p
         sA = Station.A.forAlliance(alliance);
         sB = Station.B.forAlliance(alliance);
         sC = Station.C.forAlliance(alliance);
+        sG = Station.G.forAlliance(alliance);
+        sF1 = Station.F1.forAlliance(alliance);
         sF2 = Station.F2.forAlliance(alliance);
         sF3 = Station.F3.forAlliance(alliance);
+        sP1 = Station.P1.forAlliance(alliance);
+        sP2 = Station.P2.forAlliance(alliance);
 
         Station parkingStation = parkingSpot == ParkingSpot.CORNER ? Station.P1 : Station.P2;
-        sP = parkingStation.forAlliance(alliance);
+        parkingPose = parkingStation.forAlliance(alliance);
+        follower.setPose(onlyPartB ? sB : sA);   // moved up
 
         Command partB = autoRoutinePartB();
         Command partA = autoRoutinePartA();
-        Command park = driver.driveToPose(sP);
+        Command park = driver.driveToPose(parkingPose)
+                .with(intake.stopIntake())
+                .with(outtake.stopNow())
+                .with(transfer.stopNow());
 
         timer.reset();
 
         if (onlyPartB) {
-            follower.setPose(sB);
             schedule(waitForTip().then(Commands.conditional(
                 () -> limelight.hasTarget(driver.getQuadrant()),
                 partB.until(() -> timer.seconds() >= 25).then(park),
                 park
             )));
         } else {
-            follower.setPose(sA);
             schedule(partA.then(partB.then(park)));
         }
     }
