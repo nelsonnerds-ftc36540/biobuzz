@@ -37,21 +37,11 @@ public class Driver extends Subsystem {
     private boolean wasAutoAiming = false;
 
     public Alliance alliance;
-    public static Pose blueScoringShoot = new Pose(88, 130, Math.toRadians(90));
-    public static Pose blueAudienceShoot = new Pose(82, 9.625, Math.toRadians(270));
-    public static Pose redScoringShoot = new Pose(62, 130, Math.toRadians(90));
-    public static Pose redAudienceShoot = new Pose(56, 9.625, Math.toRadians(270));
     public static Vector2D redAudienceTarget = Vector2D.cartesian(57.5, 58.5);
     public static Vector2D blueAudienceTarget = Vector2D.cartesian(85, 58.5);
     public static Vector2D redScoringTarget = Vector2D.cartesian(57.5, 83);
     public static Vector2D blueScoringTarget = Vector2D.cartesian(85, 83);
 
-    Map<Quadrant, Pose> ShootPose = Map.of(
-            Quadrant.BLUE_SCORING, blueScoringShoot,
-            Quadrant.BLUE_AUDIENCE, blueAudienceShoot,
-            Quadrant.RED_SCORING, redScoringShoot,
-            Quadrant.RED_AUDIENCE, redAudienceShoot
-    );
     Map<Quadrant, Vector2D> quadToTarget = Map.of(
             Quadrant.BLUE_SCORING, blueScoringTarget,
             Quadrant.RED_SCORING, redScoringTarget,
@@ -62,8 +52,7 @@ public class Driver extends Subsystem {
     public Driver(RobotContext ctx) {
         super(ctx);
         this.follower = Constants.create(hardwareMap);
-        // adjust pose offset depending on driver's field side.
-        headingOffset = alliance == Alliance.BLUE ? 90 : 270;
+        // headingOffset is set from the alliance in setInitialPose(); alliance isn't known yet here.
     }
 
     public Pose relativePose(Pose currentPose, RelativePose targetRelativePose) {
@@ -163,15 +152,6 @@ public class Driver extends Subsystem {
         }
     }
 
-    public void toNearestShootPos() {
-        Pose targetPose = ShootPose.get(getAllianceQuadrant());
-        telemetry.addData("Quadrant", getQuadrant());
-        telemetry.addData("target pose", targetPose);
-        Pose currentPose = follower.pose();
-        Path shootPath = line(currentPose, targetPose).linear(currentPose, targetPose);
-        follower.follow(shootPath);
-    }
-
     // Accepts 1, 2, 3, or any number of RelativePoses in a single call!
     public Command driveRelative(RelativePose... targetRelativePoses) {
         return lazy(() -> follow(follower, relativePath(targetRelativePoses)));
@@ -264,7 +244,14 @@ public class Driver extends Subsystem {
         telemetry.addData("Robot Heading", Math.toDegrees(robotPose.heading()));
     }
 
+    // Call once `alliance` is set. Sets which field direction "stick forward" means (radians):
+    // blue driver faces +y (90 deg), red driver faces -y (270 deg). resetYaw() overrides this.
+    private void setHeadingOffsetFromAlliance() {
+        headingOffset = Math.toRadians(alliance == Alliance.BLUE ? 90 : 270);
+    }
+
     public void setInitialPose() {
+        setHeadingOffsetFromAlliance();
         follower.setPose(OpModeStorage.autonomousEndPose);
         follower.update();
     }

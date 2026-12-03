@@ -9,51 +9,49 @@ public class ShootController {
     LimelightController limelight;
     Telemetry telemetry;
     Transfer transfer;
-    Intake intake;
     Gamepad gamepad1;
 
     enum ShootState {
         INACTIVE,
         LOCKING,
         FEED_BALLS,
-        COOL_DOWN,
     }
 
     ShootState state = ShootState.INACTIVE;
 
     private final ElapsedTime stateTimer = new ElapsedTime();
-    private static final double pivotSettleTime = 0.3;
     private static final double transferTime = 3;
-    public int shotNum = 0;
     private boolean isNectar;
 
-    private boolean pathStarted = false;
-    private boolean movingForNectar = false;
+    // True once the driver has pressed the feed button during LOCKING; the feed starts as soon
+    // as the flywheel is at speed (so an early press isn't lost).
+    private boolean feedQueued = false;
 
-    private Constants.Quadrant quadrant = null;
-    public ShootController(Telemetry telemetry, Driver driver, Outtake outtake, LimelightController limelight, Transfer transfer, Intake intake, Gamepad gamepad1) {
+    public ShootController(Telemetry telemetry, Driver driver, Outtake outtake, LimelightController limelight, Transfer transfer, Gamepad gamepad1) {
         this.driver = driver;
         this.outtake = outtake;
         this.limelight = limelight;
         this.telemetry = telemetry;
         this.transfer = transfer;
-        this.intake = intake;
         this.gamepad1 = gamepad1;
     }
 
     // Enter LOCKING: auto-aim + flywheel on. Intake is controlled separately (left trigger).
     public void startShootSequence(boolean nectar){
         isNectar = nectar;
-        quadrant = driver.getAllianceQuadrant();
-        pathStarted = false;
+        feedQueued = false;
+        // wasPressed() latches presses made while nobody was polling it (i.e. during DRIVE).
+        // Discard any of those so they can't trigger a feed the instant we enter LOCKING.
+        gamepad1.aWasPressed();
         limelight.lookAtHive();
         setState(ShootState.LOCKING);
     }
 
-    // Exit from any state: stop transfer and flywheel.
+    // Exit from any state: stop transfer and let the flywheel coast down.
     public void abort() {
         transfer.stop();
-        outtake.spinUp(0);
+        outtake.halt();
+        feedQueued = false;
         setState(ShootState.INACTIVE);
         UberNerdTele.state = UberNerdTele.State.DRIVE;
     }
@@ -72,13 +70,12 @@ public class ShootController {
                 double targetVelocity = isNectar ? outtake.nectarVel : outtake.pollenVel;
                 outtake.spinUp(targetVelocity);
 
-                boolean ready = outtake.isSpunUp(targetVelocity);
-                telemetry.addData("Flywheel Ready", ready);
-
-                // Cross (PS4 "X"): feed, only once the flywheel is at speed.
+                // Cross (PS4 "X"): feed. Pressing before the flywheel is at speed queues the feed.
                 // Use gamepad1.xWasPressed() for Square instead.
-                boolean feedPressed = gamepad1.aWasPressed();
-                if (feedPressed && ready) {
+                if (gamepad1.aWasPressed()) {
+                    feedQueued = true;
+                }
+                if (feedQueued && outtake.isSpunUp(targetVelocity)) {
                     setState(ShootState.FEED_BALLS);
                 }
                 break;

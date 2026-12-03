@@ -65,6 +65,14 @@ public class UberNerdAuto extends OpMode {
     private Pose sP1;
     private Pose sP2;
     private Pose parkingPose;
+
+    // Only save the end pose in stop() if the OpMode actually ran (not just init -> stop).
+    private boolean hasStarted = false;
+
+    // What init_loop last set the follower pose to, so we only re-set it when the selection changes.
+    private Station poseStation = null;
+    private Alliance poseAlliance = null;
+
     private String stage = "init";
     private Command mark(String name) { return Commands.instant(() -> stage = name); }
 /*
@@ -152,6 +160,17 @@ go to p
                 .then(outtake.shoot(Station.F3));
     }
 
+    // Where the robot is placed for each routine: A for the A-start routines, B for the rest.
+    private Station startStationFor(Routine routine) {
+        switch (routine) {
+            case PART_B:
+            case PARK_ONLY:
+                return Station.B;
+            default:
+                return Station.A;
+        }
+    }
+
     public Command waitForTip() {
         return Commands.waitMs(29000).until(() -> limelight.hasTarget(driver.getQuadrant()));
     }
@@ -212,6 +231,21 @@ go to p
         telemetry.addLine("DPad Down for Inside, DPad Up for Corner");
         telemetry.addData("Parking Spot", parkingSpot);
 
+        // Set the follower to the start pose for the current alliance + routine (only when that
+        // selection changes), then keep updating so a bump during init shows up in the pose below.
+        Station startStation = startStationFor(selectedRoutine);
+        if (startStation != poseStation || alliance != poseAlliance) {
+            follower.setPose(startStation.forAlliance(alliance));
+            poseStation = startStation;
+            poseAlliance = alliance;
+        }
+        follower.update();
+
+        telemetry.addLine("----------------------------");
+        telemetry.addData("Start station", startStation);
+        telemetry.addData("Start X", follower.pose().x());
+        telemetry.addData("Start Y", follower.pose().y());
+        telemetry.addData("Start Heading", Math.toDegrees(follower.pose().heading()));
     }
 
     @Override
@@ -241,37 +275,38 @@ go to p
                 .with(outtake.stopNow())
                 .with(transfer.stopNow());
 
+        hasStarted = true;
         timer.reset();
 
-        Command selectedRoutineCommand = null;
+        // Same pose init_loop set; re-applied here in case init_loop never ran.
+        follower.setPose(startStationFor(selectedRoutine).forAlliance(alliance));
+
+        // The routines below do NOT include park: it is appended exactly once, after the routine
+        // finishes or the time cutoff hits (see schedule(...) below).
+        Command doNothing = Commands.instant(() -> {});
+        Command selectedRoutineCommand = doNothing;
         switch (selectedRoutine){
             case PART_A:
                 selectedRoutineCommand = partA;
-                follower.setPose(sA);
                 break;
             case PART_B:
+                // No target after waiting: do nothing here and fall through to park.
                 selectedRoutineCommand = waitForTip().then(Commands.conditional(
                         () -> limelight.hasTarget(driver.getQuadrant()),
                         partB,
-                        park
+                        doNothing
                 ));
-                follower.setPose(sB);
                 break;
             case SOLO_AUTO_FULL:
                 selectedRoutineCommand = partA
                         .then(linkAtoB
                                 .with(outtake.spinUpNow(outtake.velocityFor(Station.B))))
-                        .then(partB)
-                        .then(park);
-                follower.setPose(sA);
+                        .then(partB);
                 break;
             case PART_A_WITH_HELPER_SHOT:
-                selectedRoutineCommand = partA.then(partBHelper).then(park);
-                follower.setPose(sA);
+                selectedRoutineCommand = partA.then(partBHelper);
                 break;
             case PARK_ONLY:
-                selectedRoutineCommand = park;
-                follower.setPose(sB);
                 break;
             default:
                 break;
@@ -306,6 +341,11 @@ go to p
 
     @Override
     public void stop() {
+        // If we never started (init -> stop, or init() failed) the follower pose is just the
+        // init-time guess, and follower may be null; don't overwrite what tele would fall back on.
+        if (!hasStarted || follower == null) {
+            return;
+        }
         OpModeStorage.autonomousEndPose = follower.pose(); //saves your position in that file
         OpModeStorage.storedAlliance = alliance;
     }

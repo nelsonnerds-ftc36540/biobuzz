@@ -27,6 +27,10 @@ public class UberNerdTele extends OpMode {
 
     ElapsedTime purgeTimer = new ElapsedTime();
     boolean purging = false;
+    private boolean intakeWasRunning = false; // intake state to restore when a purge ends
+
+    // Only save our pose on stop() if the OpMode actually ran (not just init -> stop).
+    private boolean hasStarted = false;
 
 
     public enum State {
@@ -38,6 +42,11 @@ public class UberNerdTele extends OpMode {
 
     @Override
     public void init() {
+        // `state` is static, so it survives between runs. Always start a run in DRIVE.
+        state = State.DRIVE;
+        purging = false;
+        hasStarted = false;
+
         List<LynxModule> hubs = hardwareMap.getAll(LynxModule.class);
         for (LynxModule hub : hubs) {
             hub.setBulkCachingMode(LynxModule.BulkCachingMode.AUTO);
@@ -50,7 +59,7 @@ public class UberNerdTele extends OpMode {
         outtake = new Outtake(ctx);
         transfer = new Transfer(ctx);
         limelight = new LimelightController(ctx);
-        shootController = new ShootController(telemetry, driver, outtake, limelight, transfer, intake, gamepad1);
+        shootController = new ShootController(telemetry, driver, outtake, limelight, transfer, gamepad1);
         alliance = OpModeStorage.storedAlliance;
     }
 
@@ -67,6 +76,7 @@ public class UberNerdTele extends OpMode {
 
     @Override
     public void start(){
+        hasStarted = true;
         if (alliance == null) {
             alliance = Alliance.RED; // just a default if init didn't work
         }
@@ -77,18 +87,37 @@ public class UberNerdTele extends OpMode {
         driver.setInitialPose();
     }
 
+    // Called every loop, in every state:
+    //  - the button is polled even during SHOOT so a press there can't latch and fire a purge later
+    //    (wasPressed() remembers presses made while nobody was polling it), but it only
+    //    *starts* a purge in DRIVE
+    //  - the 0.5s timeout is checked even if we've left DRIVE, so the intake/transfer can't get stuck in reverse
     public void purge() {
-        if (gamepad1.dpadDownWasPressed()) {
-            purging = true;
+        boolean pressed = gamepad1.dpadDownWasPressed();
+        if (pressed && state == State.DRIVE) {
+            if (!purging) {
+                intakeWasRunning = intake.isRunning();
+                purging = true;
+            }
             purgeTimer.reset();
             intake.start(-1);
             transfer.start(-1);
         }
-        if (purgeTimer.seconds() >= .5 && purging) {
-            intake.stop();
-            transfer.stop();
-            purging = false;
+        if (purging && purgeTimer.seconds() >= .5) {
+            endPurge();
         }
+    }
+
+    // Stop reversing and put the intake back how the driver had it before the purge.
+    private void endPurge() {
+        if (!purging) return;
+        transfer.stop();
+        if (intakeWasRunning) {
+            intake.start();
+        } else {
+            intake.stop();
+        }
+        purging = false;
     }
 
     @Override
@@ -98,13 +127,14 @@ public class UberNerdTele extends OpMode {
         // These work in both states
         scoopy.run();   // left bumper: toggle scoopy
         intake.run();   // left trigger: toggle intake
+        purge();        // dpad down: purge (starts in DRIVE only; see purge())
 
         switch (state) {
             case DRIVE:
                 driver.drive();
-                purge();
                 // right trigger: enter LOCKING (auto-aim + flywheel on)
                 if (gamepad1.rightTriggerWasPressed()) {
+                    endPurge(); // don't carry a half-finished purge into SHOOT
                     shootController.startShootSequence(gamepad1.y); // hold Triangle for nectar
                     state = State.SHOOT;
                 }
@@ -118,6 +148,15 @@ public class UberNerdTele extends OpMode {
                 break;
         }
         telemetry.update();
+    }
+
+    @Override
+    public void stop() {
+        // Remember where we ended so a restarted tele doesn't snap back to the old auto pose.
+        if (hasStarted && driver != null) {
+            OpModeStorage.autonomousEndPose = driver.getFollower().pose();
+            OpModeStorage.storedAlliance = alliance;
+        }
     }
 
 }

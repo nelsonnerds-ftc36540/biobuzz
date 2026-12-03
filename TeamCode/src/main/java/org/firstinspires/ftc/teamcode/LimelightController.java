@@ -80,10 +80,18 @@ public class LimelightController extends Subsystem {
 //        return seesGoal;
 //    }
 
+    // Results older than this (ms) are ignored. After a lag or disconnect getLatestResult() keeps
+    // returning the last frame it got, which would otherwise look like a live "target seen".
+    private static final long MAX_RESULT_STALENESS_MS = 100;
+
     public boolean hasTarget(Constants.Quadrant quadrant) {
         LLResult result = limelight.getLatestResult();
         if (result == null || !result.isValid()) {
             telemetry.addLine("no valid limelight result");
+            return false;
+        }
+        if (result.getStaleness() > MAX_RESULT_STALENESS_MS) {
+            telemetry.addData("limelight result stale (ms)", result.getStaleness());
             return false;
         }
         List<LLResultTypes.FiducialResult> fiducials = result.getFiducialResults();

@@ -25,6 +25,9 @@ public class Intake extends Subsystem{
         intake.setPower(0);
         intaking = false;
     }
+    public boolean isRunning() {
+        return intaking;
+    }
     public void run() {
         // Left trigger: toggle intake
         if (gamepad1.leftTriggerWasPressed()) {

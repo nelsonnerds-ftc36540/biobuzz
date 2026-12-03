@@ -14,7 +14,7 @@ import com.qualcomm.robotcore.hardware.Servo;
 public class Outtake extends Subsystem {
 
     private final DcMotorEx outtakeMotor;
-    public final double pollenVel = 650; // ticks per second
+    public final double pollenVel = 680; // ticks per second
     public final double nectarVel = 680;
     public Transfer transfer;
     public Intake intake;
@@ -27,6 +27,8 @@ public class Outtake extends Subsystem {
         outtakeMotor = ctx.hardwareMap.get(DcMotorEx.class, "outtake");
         outtakeMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         outtakeMotor.setDirection(DcMotorSimple.Direction.REVERSE);
+        // Used when we stop in RUN_WITHOUT_ENCODER (see stop()): let the flywheel coast down.
+        outtakeMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
         applyPIDF();
     }
 
@@ -38,17 +40,25 @@ public class Outtake extends Subsystem {
     }
 
     public void spinUp(double targetVelocity) {
+        // stop() leaves the motor in RUN_WITHOUT_ENCODER so it can coast; switch back to
+        // closed-loop velocity control (and re-apply PIDF to be safe) before commanding a speed.
+        if (outtakeMotor.getMode() != DcMotor.RunMode.RUN_USING_ENCODER) {
+            outtakeMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+            applyPIDF();
+        }
         outtakeMotor.setVelocity(targetVelocity);
-        telemetry.addData("Outtake Speed (Target)", targetVelocity);
-        telemetry.addData("Outtake Speed (Actual)", outtakeMotor.getVelocity());
     }
 
     public boolean isSpunUp(double targetVelocity) {
         return Math.abs(outtakeMotor.getVelocity() - targetVelocity) < 30; // ticks/s tolerance
     }
 
+    // Coast to a stop instead of commanding velocity 0. In RUN_USING_ENCODER, setPower(0) (and
+    // setVelocity(0)) is still closed-loop velocity control targeting 0, which actively brakes the
+    // flywheel. Open-loop zero power with FLOAT lets it spin down on its own.
     private void stop(){
-        spinUp(0);
+        outtakeMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+        outtakeMotor.setPower(0);
     }
 
     public double velocityFor(Constants.Station station) {
