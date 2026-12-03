@@ -15,7 +15,7 @@ public class Outtake extends Subsystem {
 
     private final DcMotorEx outtakeMotor;
     public final double pollenVel = 650; // ticks per second
-    public final double nectarVel = 650;
+    public final double nectarVel = 680;
     public Transfer transfer;
     public Intake intake;
 
@@ -52,7 +52,7 @@ public class Outtake extends Subsystem {
     }
 
     public double velocityFor(Constants.Station station) {
-        return station == Constants.Station.C ? 660 : 620;
+        return station == Constants.Station.C ? 680 : 680;
 //        return station == Constants.Station.C ? 650 : 600;
     }
 
@@ -61,7 +61,7 @@ public class Outtake extends Subsystem {
     }
 
     public void halt() { stop(); }
-
+    public double velocity() { return outtakeMotor.getVelocity(); }
     public Command shoot(Constants.Station station) {
         double targetVelocity = velocityFor(station);
 

@@ -19,7 +19,7 @@ public class LimelightController extends Subsystem {
     public double hiveDetectionAngle = 0.6;
     public boolean pivotDown = false;
 
-    private final Limelight3A limelight;
+    public final Limelight3A limelight;
 
     public LimelightController(RobotContext ctx){
         super(ctx);
@@ -52,35 +52,57 @@ public class LimelightController extends Subsystem {
             Quadrant.RED_AUDIENCE, RED_AUDIENCE_TAGS
     );
 
+//    public boolean hasTarget(Constants.Quadrant quadrant) {
+//        LLResult result = limelight.getLatestResult();
+//        if (result == null) {
+//            telemetry.addLine("result is null (not started / not connected)");
+//            return false;
+//        }
+//
+//        List<LLResultTypes.FiducialResult> fiducials = result.getFiducialResults();
+//
+//        List<Integer> fiducialIds = new ArrayList<>();
+//        for (LLResultTypes.FiducialResult f : fiducials) {
+//            fiducialIds.add(f.getFiducialId());
+//        }
+//        telemetry.addData("Fiducial IDs", fiducialIds);
+//        telemetry.addData("looking for", tagsByQuadrant.get(quadrant));
+//
+//        boolean seesGoal = false;
+//        for (int id : fiducialIds) {
+//            if (tagsByQuadrant.get(quadrant).contains(id)) {
+//                seesGoal = true;
+//                break;
+//            }
+//        }
+//        telemetry.addData("sees goal", seesGoal);
+//
+//        return seesGoal;
+//    }
+
     public boolean hasTarget(Constants.Quadrant quadrant) {
         LLResult result = limelight.getLatestResult();
-        if (result == null) {
-            telemetry.addLine("result is null (not started / not connected)");
+        if (result == null || !result.isValid()) {
+            telemetry.addLine("no valid limelight result");
             return false;
         }
-
         List<LLResultTypes.FiducialResult> fiducials = result.getFiducialResults();
-
-        List<Integer> fiducialIds = new ArrayList<>();
-        for (LLResultTypes.FiducialResult f : fiducials) {
-            fiducialIds.add(f.getFiducialId());
+        Set<Integer> wanted = tagsByQuadrant.get(quadrant);
+        if (fiducials == null || wanted == null) {
+            telemetry.addData("fiducials/wanted null", quadrant);
+            return false;
         }
-        telemetry.addData("Fiducial IDs", fiducialIds);
-        telemetry.addData("looking for", tagsByQuadrant.get(quadrant));
-
         boolean seesGoal = false;
-        for (int id : fiducialIds) {
-            if (tagsByQuadrant.get(quadrant).contains(id)) {
-                seesGoal = true;
-                break;
-            }
+        List<Integer> ids = new ArrayList<>();
+        for (LLResultTypes.FiducialResult f : fiducials) {
+            ids.add(f.getFiducialId());
+            if (wanted.contains(f.getFiducialId())) seesGoal = true;
         }
+        telemetry.addData("Fiducial IDs", ids);
+        telemetry.addData("looking for", wanted);
         telemetry.addData("sees goal", seesGoal);
-
         return seesGoal;
     }
-
-
 
 //    public void run(){
 //        if (gamepad1.leftTriggerWasPressed()) {

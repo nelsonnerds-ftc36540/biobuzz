@@ -15,7 +15,7 @@ public class Intake extends Subsystem{
         intake.setDirection(DcMotor.Direction.REVERSE);
     }
     public void start(double speed) {
-        intake.setPower(intakeSpeed);
+        intake.setPower(speed);
         intaking = true;
     }
     public void start(){

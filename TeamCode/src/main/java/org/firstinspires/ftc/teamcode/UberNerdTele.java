@@ -23,9 +23,11 @@ public class UberNerdTele extends OpMode {
 
     private LimelightController limelight;
     private ShootController shootController;
-    private Constants.Alliance alliance;
+    private Alliance alliance;
 
     ElapsedTime purgeTimer = new ElapsedTime();
+    boolean purging = false;
+
 
     public enum State {
         DRIVE,
@@ -49,8 +51,7 @@ public class UberNerdTele extends OpMode {
         transfer = new Transfer(ctx);
         limelight = new LimelightController(ctx);
         shootController = new ShootController(telemetry, driver, outtake, limelight, transfer, intake, gamepad1);
-//        alliance = OpModeStorage.storedAlliance;
-
+        alliance = OpModeStorage.storedAlliance;
     }
 
     public void init_loop() {
@@ -70,21 +71,23 @@ public class UberNerdTele extends OpMode {
             alliance = Alliance.RED; // just a default if init didn't work
         }
         driver.alliance = alliance;
-//        if (OpModeStorage.autonomousEndPose == null) {
-        OpModeStorage.autonomousEndPose = Constants.Station.A.forAlliance(alliance);
-//        }
+        if (OpModeStorage.autonomousEndPose == null) {
+            OpModeStorage.autonomousEndPose = Constants.Station.A.forAlliance(alliance);
+        }
         driver.setInitialPose();
     }
 
     public void purge() {
         if (gamepad1.dpadDownWasPressed()) {
+            purging = true;
             purgeTimer.reset();
             intake.start(-1);
             transfer.start(-1);
         }
-        if (purgeTimer.seconds() <= 1) {
+        if (purgeTimer.seconds() >= .5 && purging) {
             intake.stop();
             transfer.stop();
+            purging = false;
         }
     }
 
