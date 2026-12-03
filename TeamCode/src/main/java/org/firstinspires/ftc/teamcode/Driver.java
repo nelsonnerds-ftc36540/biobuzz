@@ -62,7 +62,6 @@ public class Driver extends Subsystem {
     public Driver(RobotContext ctx) {
         super(ctx);
         this.follower = Constants.create(hardwareMap);
-        Pose currentPose = OpModeStorage.autonomousEndPose == null ? follower.pose() : OpModeStorage.autonomousEndPose;
         // adjust pose offset depending on driver's field side.
         headingOffset = alliance == Alliance.BLUE ? 90 : 270;
     }
