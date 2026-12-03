@@ -30,7 +30,7 @@ import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 public class OuttakePIDFTuner extends OpMode {
 
     // Defaults match Outtake.java (P, F)
-    private static final double DEFAULT_P = 450;
+    private static final double DEFAULT_P = 300;
     private static final double DEFAULT_I = 0;
     private static final double DEFAULT_D = 0;
     private static final double DEFAULT_F = 30;

@@ -20,7 +20,7 @@ public class Outtake extends Subsystem {
     public Intake intake;
 
     private static final double F = 30; // start near 32767 / maxTicksPerSec
-    private static final double P = 450;
+    private static final double P = 300;
 
     public Outtake(RobotContext ctx) {
         super(ctx);
