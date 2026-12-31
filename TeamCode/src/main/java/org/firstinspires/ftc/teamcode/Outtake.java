@@ -78,7 +78,7 @@ public class Outtake extends Subsystem {
         Command waitForSpeed = Commands.waitMs(5000).until(() -> isSpunUp(targetVelocity));
 
         Command feed = Commands.instant(() -> { transfer.start(); intake.start(); })
-                .then(Commands.waitMs(3000))
+                .then(Commands.waitMs(4000))
                 .then(transfer.stopNow())
                 .then(intake.stopIntake());
 

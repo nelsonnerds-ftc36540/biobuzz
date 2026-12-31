@@ -32,6 +32,7 @@ public class UberNerdAuto extends OpMode {
     private LimelightController limelight;
     private Alliance alliance = Alliance.BLUE;
     private ParkingSpot parkingSpot = ParkingSpot.CORNER;
+    private MenuSelector menu;
 
     private long lastTelem = 0;
     private enum Routine {
@@ -39,17 +40,7 @@ public class UberNerdAuto extends OpMode {
         PART_B,
         SOLO_AUTO_FULL,
         PART_A_WITH_HELPER_SHOT,
-        PARK_ONLY;
-
-        private static final Routine[] VALUES = values();
-
-        public Routine next() {
-            return VALUES[(ordinal() + 1) % VALUES.length];
-        }
-
-        public Routine previous() {
-            return VALUES[(ordinal() - 1 + VALUES.length) % VALUES.length];
-        }
+        PARK_ONLY
     }
 
     private Routine selectedRoutine = Routine.SOLO_AUTO_FULL;
@@ -112,11 +103,11 @@ go to p
     public Command gatherPollen() {
         return (intake.startIntake().with(scoopy.lowerScoopy()))
                 .then(Commands.waitMs(500))
-                .then(driver.driveRelative(new RelativePose(0, 7, 0)))
-                .then(driver.driveRelative(new RelativePose(0, -1, 0)))
-                .then(driver.driveRelative(new RelativePose(0, 1, 0)))
+                .then(driver.driveRelative(new RelativePose(0, 9, 0)))
+//                .then(driver.driveRelative(new RelativePose(0, -1, 0)))
+//                .then(driver.driveRelative(new RelativePose(0, 1, 0)))
                 .then(Commands.waitMs(750))
-                .then(driver.driveRelative(new RelativePose(0, -7, 0)))
+                .then(driver.driveRelative(new RelativePose(0, -9, 0)))
                 .then(scoopy.raiseScoopy().with(intake.stopIntake()));
     }
 
@@ -195,41 +186,21 @@ go to p
         Scheduler.reset();
         follower = driver.getFollower();
         follower.update();
+
+        // The first option in each list is the default.
+        menu = new MenuSelector(telemetry,
+                new MenuChoice<>("Alliance", a -> alliance = a,
+                        Alliance.BLUE, Alliance.RED),
+                new MenuChoice<>("Routine", r -> selectedRoutine = r,
+                        Routine.SOLO_AUTO_FULL, Routine.PART_A_WITH_HELPER_SHOT,
+                        Routine.PARK_ONLY, Routine.PART_A, Routine.PART_B),
+                new MenuChoice<>("Parking", p -> parkingSpot = p,
+                        ParkingSpot.CORNER, ParkingSpot.INSIDE));
     }
 
+    @Override
     public void init_loop() {
-        if(gamepad1.aWasPressed()) {
-            alliance = Alliance.RED;
-        }
-        if(gamepad1.bWasPressed()) {
-            alliance = Alliance.BLUE;
-        }
-
-        if(gamepad1.dpadDownWasPressed()) {
-            parkingSpot = ParkingSpot.INSIDE;
-        }
-        if(gamepad1.dpadUpWasPressed()) {
-            parkingSpot = ParkingSpot.CORNER;
-        }
-
-        if(gamepad1.dpadLeftWasPressed()) {
-            selectedRoutine = selectedRoutine.previous();
-        }
-        if(gamepad1.dpadRightWasPressed()) {
-            selectedRoutine = selectedRoutine.next();
-        }
-
-        telemetry.addLine("Select Alliance!");
-        telemetry.addLine("A for Red, B for Blue.");
-        telemetry.addData("Alliance", alliance);
-        telemetry.addLine("----------------------------");
-        telemetry.addLine("Select Routine!");
-        telemetry.addLine("Scroll DPad Left/Right to select routine.");
-        telemetry.addData("Routine", selectedRoutine);
-        telemetry.addLine("----------------------------");
-        telemetry.addLine("Select Parking Spot!");
-        telemetry.addLine("DPad Down for Inside, DPad Up for Corner");
-        telemetry.addData("Parking Spot", parkingSpot);
+        menu.apply(); // keeps the variables current for the pose preview
 
         // Set the follower to the start pose for the current alliance + routine (only when that
         // selection changes), then keep updating so a bump during init shows up in the pose below.
@@ -241,15 +212,19 @@ go to p
         }
         follower.update();
 
-        telemetry.addLine("----------------------------");
         telemetry.addData("Start station", startStation);
         telemetry.addData("Start X", follower.pose().x());
         telemetry.addData("Start Y", follower.pose().y());
         telemetry.addData("Start Heading", Math.toDegrees(follower.pose().heading()));
+        telemetry.addLine("----------------------------");
+
+        menu.update(gamepad1); // draws the menu and sends all the telemetry
     }
 
     @Override
     public void start() {
+        menu.apply();
+
         driver.alliance = alliance;
         sA = Station.A.forAlliance(alliance);
         sB = Station.B.forAlliance(alliance);
@@ -270,7 +245,7 @@ go to p
         Command partA = autoRoutinePartA();
         Command partBHelper = autoRoutinePartBHelper();
         Command linkAtoB = driver.driveToPose(sP2, sB);
-        Command park = driver.driveToPose(parkingPose)
+        Command park = driver.driveToPose(sF1   , parkingPose)
                 .with(intake.stopIntake())
                 .with(outtake.stopNow())
                 .with(transfer.stopNow());
@@ -293,7 +268,7 @@ go to p
                 // No target after waiting: do nothing here and fall through to park.
                 selectedRoutineCommand = waitForTip().then(Commands.conditional(
                         () -> limelight.hasTarget(driver.getQuadrant()),
-                        partB,
+                        partB.then(Commands.waitMs(30000)),
                         doNothing
                 ));
                 break;
@@ -307,12 +282,13 @@ go to p
                 selectedRoutineCommand = partA.then(partBHelper);
                 break;
             case PARK_ONLY:
+                selectedRoutineCommand = driver.driveRelative(new RelativePose(0, 8, 0));
                 break;
             default:
                 break;
         }
 
-        schedule(selectedRoutineCommand.until(() -> timer.seconds() >= 27).then(park));
+        schedule(selectedRoutineCommand.until(() -> timer.seconds() >= 28).then(park));
 
     }
 

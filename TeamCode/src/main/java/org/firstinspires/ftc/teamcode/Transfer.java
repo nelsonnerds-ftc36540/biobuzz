@@ -6,7 +6,7 @@ import com.qualcomm.robotcore.hardware.DcMotor;
 
 public class Transfer extends Subsystem{
     private final DcMotor transfer;
-    private double transferSpeed = 0.9;
+    private double transferSpeed = 0.6;
     private boolean spinning = false;
     public Transfer(RobotContext ctx) {
         super(ctx);

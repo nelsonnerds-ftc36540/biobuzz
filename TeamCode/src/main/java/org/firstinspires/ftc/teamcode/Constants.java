@@ -34,13 +34,13 @@ public class Constants {
         A(88, 130, 90),
         B(80, 9.625, 270),
         C(117.5,126.5,55),
-        G(132, 130, 90),
+        G(134, 130, 90),
         F1(122.275, 95, 0),
         F2(95, 19.625, 270),
 //        F3(95, 19.625, 285),
         F3(95, 18, 285),
         P1(131.9,  19, 270),
-        P2(131.9,  51.5,270);
+        P2(131.9,  45,270);
 
         private static final double FIELD = 141.5;
         private final double x, y, headingDeg; // blue-side values

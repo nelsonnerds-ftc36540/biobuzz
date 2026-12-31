@@ -7,7 +7,7 @@ import com.pedropathing.ivy.commands.Commands;
 public class Intake extends Subsystem{
     private final DcMotor intake;
     private boolean intaking = false;
-    private double intakeSpeed = 0.8;
+    private double intakeSpeed = 0.6;
 
     public Intake(RobotContext ctx) {
         super(ctx);

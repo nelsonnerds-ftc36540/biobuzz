@@ -42,6 +42,9 @@ public class Driver extends Subsystem {
     public static Vector2D redScoringTarget = Vector2D.cartesian(57.5, 83);
     public static Vector2D blueScoringTarget = Vector2D.cartesian(85, 83);
 
+    // Inches from robot center to the ball's exit path. Positive = robot's left (as seen facing its front).
+    public static double SHOOTER_OFFSET_LEFT = 0.0; // TODO: measure
+
     Map<Quadrant, Vector2D> quadToTarget = Map.of(
             Quadrant.BLUE_SCORING, blueScoringTarget,
             Quadrant.RED_SCORING, redScoringTarget,
